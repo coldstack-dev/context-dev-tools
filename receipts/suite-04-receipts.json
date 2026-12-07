@@ -1,0 +1,150 @@
+{
+  "verified_at": "2026-12-07",
+  "suite": "04-indie-founders",
+  "runs": [
+    {
+      "tool": "g2-pain",
+      "command": "ctx-tools g2-pain --slug notion --out-md ./out/g2.md",
+      "receipt": {
+        "tool": "g2-pain",
+        "total_calls": 1,
+        "total_credits_used": 1,
+        "total_elapsed_ms": 1643,
+        "calls": [
+          {
+            "method": "POST",
+            "endpoint": "/web/scrape",
+            "status": 200,
+            "credits_used": 1,
+            "elapsed_ms": 1643,
+            "request_id": "d00f1142-e4ab-4019-9d50-d5b311c72ab9",
+            "note": "g2-reviews notion"
+          }
+        ]
+      },
+      "reviews_found": 25
+    },
+    {
+      "tool": "app-gaps",
+      "command": "ctx-tools app-gaps --app-store-url https://apps.apple.com/us/app/notion-notes-projects-docs/id1232780281 --google-play-url https://play.google.com/store/apps/details?id=notion.id --max-rating 2",
+      "receipt": {
+        "tool": "app-gaps",
+        "total_calls": 2,
+        "total_credits_used": 2,
+        "total_elapsed_ms": 899,
+        "calls": [
+          {
+            "method": "POST",
+            "endpoint": "/web/scrape",
+            "status": 200,
+            "credits_used": 1,
+            "elapsed_ms": 487,
+            "request_id": "7c6445e4-4021-4b10-8d00-3bfda246d4ce",
+            "note": "app-store-reviews"
+          },
+          {
+            "method": "POST",
+            "endpoint": "/web/scrape",
+            "status": 200,
+            "credits_used": 1,
+            "elapsed_ms": 412,
+            "request_id": "8e5a22d9-0204-4081-add0-2b28773f8457",
+            "note": "google-play-reviews"
+          }
+        ]
+      },
+      "stores": [
+        {
+          "store": "app_store",
+          "total_reviews": 500,
+          "low_rating_count": 231
+        },
+        {
+          "store": "google_play",
+          "total_reviews": 200,
+          "low_rating_count": 67
+        }
+      ]
+    },
+    {
+      "tool": "competitor-matrix",
+      "command": "ctx-tools competitor-matrix --query \"AI web scraping API startups\" --mode fast --news-limit 10 --out-csv ./out/comp.csv --out-md ./out/comp.md",
+      "receipt": {
+        "tool": "competitor-matrix",
+        "total_calls": 2,
+        "total_credits_used": 3,
+        "total_elapsed_ms": 1993,
+        "calls": [
+          {
+            "method": "POST",
+            "endpoint": "/company/search",
+            "status": 200,
+            "credits_used": 2,
+            "elapsed_ms": 1311,
+            "request_id": "5f89c7a2-117a-4da8-98b1-9967390221f1",
+            "note": "company/search (fast)"
+          },
+          {
+            "method": "POST",
+            "endpoint": "/news/search",
+            "status": 200,
+            "credits_used": 1,
+            "elapsed_ms": 682,
+            "request_id": "177d35fb-d985-4426-9318-75db9053b887",
+            "note": "news/search limit=10"
+          }
+        ]
+      },
+      "companies_found": 10,
+      "news_articles_found": 10
+    },
+    {
+      "tool": "email-onboard",
+      "command": "ctx-tools email-onboard --email support@context.dev",
+      "receipt": {
+        "tool": "email-onboard",
+        "total_calls": 1,
+        "total_credits_used": 10,
+        "total_elapsed_ms": 160,
+        "calls": [
+          {
+            "method": "POST",
+            "endpoint": "/brand/retrieve",
+            "status": 200,
+            "credits_used": 10,
+            "elapsed_ms": 160,
+            "request_id": "a123cc22-c728-4ed3-b0d8-d39895102c4f",
+            "note": "brand by_email"
+          }
+        ]
+      },
+      "company": "Context",
+      "domain": "context.dev",
+      "colors_found": 4,
+      "logos_found": 2
+    },
+    {
+      "tool": "answers-dossier",
+      "command": "ctx-tools answers-dossier --task \"List the Context.dev free plan monthly credits and concurrency limit.\" --mode fast --source docs.context.dev/account",
+      "receipt": {
+        "tool": "answers-dossier",
+        "total_calls": 1,
+        "total_credits_used": 10,
+        "total_elapsed_ms": 9662,
+        "calls": [
+          {
+            "method": "POST",
+            "endpoint": "/web/answers",
+            "status": 200,
+            "credits_used": 10,
+            "elapsed_ms": 9662,
+            "request_id": "5f1f33d7-01fb-418a-9065-e12f5af79a82",
+            "note": "web/answers (fast)"
+          }
+        ]
+      },
+      "sources_count": 1,
+      "partial": false
+    }
+  ]
+}

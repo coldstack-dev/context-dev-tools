@@ -1,0 +1,211 @@
+{
+  "verified_at": "2026-12-07",
+  "suite": "03-automated-radars",
+  "runs": [
+    {
+      "tool": "pricing-watch",
+      "command": "ctx-tools pricing-watch --url https://www.context.dev/pricing --name smoke-pricing-temp",
+      "receipt": {
+        "tool": "pricing-watch",
+        "total_calls": 1,
+        "total_credits_used": 0,
+        "total_elapsed_ms": 684,
+        "calls": [
+          {
+            "method": "POST",
+            "endpoint": "/monitors",
+            "status": 201,
+            "credits_used": 0,
+            "elapsed_ms": 684,
+            "request_id": "a8abeb3c-20f4-4304-bef4-9c4ede4f1705",
+            "note": "create pricing-watch"
+          }
+        ]
+      },
+      "cleanup_delete_receipt": {
+        "tool": "changelog-watch",
+        "total_calls": 1,
+        "total_credits_used": 0,
+        "total_elapsed_ms": 486,
+        "calls": [
+          {
+            "method": "DELETE",
+            "endpoint": "/monitors/mon_cdc6452fd6194921aaeb5e8192d93e18",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 486,
+            "request_id": "7fccd0e0-5ab2-4e3a-bd39-c62dbe26980c",
+            "note": "delete monitor mon_cdc6452fd6194921aaeb5e8192d93e18"
+          }
+        ]
+      },
+      "note": "Create returns 0 credits synchronously; baseline/scheduled page runs bill 1 credit asynchronously."
+    },
+    {
+      "tool": "sitemap-watch",
+      "command": "ctx-tools sitemap-watch --url https://docs.context.dev/sitemap.xml --include \"/blog/*\" --name smoke-sitemap-temp",
+      "receipt": {
+        "tool": "sitemap-watch",
+        "total_calls": 1,
+        "total_credits_used": 0,
+        "total_elapsed_ms": 547,
+        "calls": [
+          {
+            "method": "POST",
+            "endpoint": "/monitors",
+            "status": 201,
+            "credits_used": 0,
+            "elapsed_ms": 547,
+            "request_id": "e9461eb0-8ebf-4313-87c2-e6058099046e",
+            "note": "create sitemap-watch"
+          }
+        ]
+      },
+      "cleanup_delete_receipt": {
+        "tool": "changelog-watch",
+        "total_calls": 1,
+        "total_credits_used": 0,
+        "total_elapsed_ms": 515,
+        "calls": [
+          {
+            "method": "DELETE",
+            "endpoint": "/monitors/mon_3af3a02fb2af48208406cb0c7beb6108",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 515,
+            "request_id": "07c3f7f4-e7d7-4ebe-83af-29ec66e8947e",
+            "note": "delete monitor mon_3af3a02fb2af48208406cb0c7beb6108"
+          }
+        ]
+      },
+      "note": "Create returns 0 credits synchronously; sitemap runs bill 1 credit asynchronously."
+    },
+    {
+      "tool": "search-watch",
+      "command": "ctx-tools search-watch --query '\"context.dev\" API' --exact --name smoke-search-temp",
+      "receipt": {
+        "tool": "search-watch",
+        "total_calls": 1,
+        "total_credits_used": 0,
+        "total_elapsed_ms": 688,
+        "calls": [
+          {
+            "method": "POST",
+            "endpoint": "/monitors",
+            "status": 201,
+            "credits_used": 0,
+            "elapsed_ms": 688,
+            "request_id": "90dfd595-a0aa-4c74-a102-4136e426f765",
+            "note": "create search-watch"
+          }
+        ]
+      },
+      "cleanup_delete_receipt": {
+        "tool": "changelog-watch",
+        "total_calls": 1,
+        "total_credits_used": 0,
+        "total_elapsed_ms": 761,
+        "calls": [
+          {
+            "method": "DELETE",
+            "endpoint": "/monitors/mon_92cf7333b2b04e758f1253c774f82317",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 761,
+            "request_id": "10439e04-8b0f-4fc8-b332-350c74818b63",
+            "note": "delete monitor mon_92cf7333b2b04e758f1253c774f82317"
+          }
+        ]
+      },
+      "note": "Create returns 0 credits synchronously; search monitor runs bill 2 credits asynchronously."
+    },
+    {
+      "tool": "careers-watch",
+      "command": "ctx-tools careers-watch --domain stripe.com --name smoke-careers-temp",
+      "receipt": {
+        "tool": "careers-watch",
+        "total_calls": 2,
+        "total_credits_used": 10,
+        "total_elapsed_ms": 555,
+        "calls": [
+          {
+            "method": "POST",
+            "endpoint": "/brand/retrieve",
+            "status": 200,
+            "credits_used": 10,
+            "elapsed_ms": 96,
+            "request_id": "6b0e6442-ad45-4cae-b787-a84e9e874fe8",
+            "note": "brand lookup stripe.com"
+          },
+          {
+            "method": "POST",
+            "endpoint": "/monitors",
+            "status": 201,
+            "credits_used": 0,
+            "elapsed_ms": 459,
+            "request_id": "553bafd8-4828-45cf-ad58-fdfc20d2fd76",
+            "note": "create careers-watch"
+          }
+        ]
+      },
+      "cleanup_delete_receipt": {
+        "tool": "changelog-watch",
+        "total_calls": 1,
+        "total_credits_used": 0,
+        "total_elapsed_ms": 575,
+        "calls": [
+          {
+            "method": "DELETE",
+            "endpoint": "/monitors/mon_21aab2a9b0d44a6798b396008cb0dccf",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 575,
+            "request_id": "63cf9b1d-d77c-4bd5-bf0d-ca767248a9fe",
+            "note": "delete monitor mon_21aab2a9b0d44a6798b396008cb0dccf"
+          }
+        ]
+      },
+      "careers_url_discovered": "https://stripe.com/careers",
+      "company": "Stripe"
+    },
+    {
+      "tool": "tos-watch",
+      "command": "ctx-tools tos-watch --url https://www.context.dev/terms --name smoke-tos-temp",
+      "receipt": {
+        "tool": "tos-watch",
+        "total_calls": 1,
+        "total_credits_used": 0,
+        "total_elapsed_ms": 471,
+        "calls": [
+          {
+            "method": "POST",
+            "endpoint": "/monitors",
+            "status": 201,
+            "credits_used": 0,
+            "elapsed_ms": 471,
+            "request_id": "366e9096-e063-4036-a2c7-0d0504d9b470",
+            "note": "create tos-watch"
+          }
+        ]
+      },
+      "cleanup_delete_receipt": {
+        "tool": "changelog-watch",
+        "total_calls": 1,
+        "total_credits_used": 0,
+        "total_elapsed_ms": 495,
+        "calls": [
+          {
+            "method": "DELETE",
+            "endpoint": "/monitors/mon_81e287aed5704b7cb53b282d5b23ec6e",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 495,
+            "request_id": "0de4d305-a726-4ea9-921a-adf18efda63a",
+            "note": "delete monitor mon_81e287aed5704b7cb53b282d5b23ec6e"
+          }
+        ]
+      },
+      "note": "Create returns 0 credits synchronously; page runs bill 1 credit asynchronously."
+    }
+  ]
+}
