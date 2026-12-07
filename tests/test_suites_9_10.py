@@ -552,6 +552,37 @@ class TestSuites9And10(unittest.TestCase):
                 with self.assertRaises(ContextDevError):
                     run_kb_sync(c, start_url="https://docs.example.com", out_dir=kb_sym, max_new_pages=1)
 
+                # Symlinked SYNC_MANIFEST.json rejected upfront with 0 requests
+                kb_sym_man = Path(tmp) / "kb_sym_man"
+                kb_sym_man.mkdir()
+                real_man = Path(tmp) / "real_manifest.json"
+                real_man.write_text('{"pages": {}}\n', encoding="utf-8")
+                os.symlink(real_man, kb_sym_man / "SYNC_MANIFEST.json")
+                before_sym_man = _MockSuite910API.request_count
+                with self.assertRaises(ContextDevError):
+                    run_kb_sync(c, start_url="https://docs.example.com", out_dir=kb_sym_man, max_new_pages=1)
+                self.assertEqual(_MockSuite910API.request_count, before_sym_man)
+
+            # New page destination hard-linked to a previously synced page rejected before scraping
+            if hasattr(os, "link"):
+                import hashlib
+                from context_dev_tools.client import safe_slug
+
+                _MockSuite910API.empty_markdown = False
+                kb_hl = Path(tmp) / "kb_hl"
+                r_first = run_kb_sync(c, start_url="https://docs.example.com", out_dir=kb_hl, max_new_pages=1)
+                self.assertEqual(r_first["pages_synced"], 1)
+                u1 = "https://docs.example.com/quickstart"
+                u2 = "https://docs.example.com/auth"
+                f1 = kb_hl / f"{safe_slug('docs.example.com-quickstart')[:80]}-{hashlib.sha256(u1.encode()).hexdigest()[:8]}.md"
+                f2 = kb_hl / f"{safe_slug('docs.example.com-auth')[:80]}-{hashlib.sha256(u2.encode()).hexdigest()[:8]}.md"
+                os.link(f1, f2)
+                before_hl = _MockSuite910API.request_count
+                with self.assertRaises(ContextDevError):
+                    run_kb_sync(c, start_url="https://docs.example.com", out_dir=kb_hl, max_new_pages=1)
+                # Only 1 request (/web/urls map) allowed; 0 page scrapes!
+                self.assertEqual(_MockSuite910API.request_count, before_hl + 1)
+
             cov_text = (Path(__file__).resolve().parent.parent / "100-USE-CASES-COVERAGE.md").read_text(encoding="utf-8")
             live_rows = sum(1 for ln in cov_text.splitlines() if "| Live |" in ln)
             planned_rows = sum(1 for ln in cov_text.splitlines() if "| Planned |" in ln)

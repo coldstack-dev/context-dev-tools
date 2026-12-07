@@ -328,6 +328,8 @@ def run_kb_sync(
             raise ContextDevError(f"Invalid --url-regex: {exc}") from exc
 
     manifest_path = target_dir / "SYNC_MANIFEST.json"
+    if manifest_path.is_symlink():
+        raise ContextDevError(f"Refused symlinked SYNC_MANIFEST.json in {target_dir}: {manifest_path}")
     existing_manifest: dict[str, Any] = {}
     if manifest_path.exists():
         try:
@@ -369,7 +371,13 @@ def run_kb_sync(
     manifest_resolved = manifest_path.resolve()
     planned_targets: list[tuple[str, str, Path]] = []
     used_names: set[str] = set()
+    to_fetch_set = set(to_fetch)
     seen_resolved: set[Path] = {manifest_resolved}
+    for prev_url, prev_meta in existing_manifest.items():
+        if prev_url in to_fetch_set:
+            continue
+        if isinstance(prev_meta, dict) and isinstance(prev_meta.get("file"), str) and prev_meta["file"]:
+            seen_resolved.add((target_dir / prev_meta["file"]).resolve())
     for page_url in to_fetch:
         parsed_u = urllib.parse.urlsplit(page_url)
         stem = safe_slug(f"{parsed_u.hostname or 'page'}-{parsed_u.path.strip('/') or 'index'}")[:80]
