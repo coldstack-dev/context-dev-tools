@@ -1,0 +1,488 @@
+{
+  "verified_at": "2026-12-07",
+  "suite": "01-dev-engineering",
+  "runs": [
+    {
+      "tool": "quick-read (read)",
+      "command": "ctx-tools quick-read read https://docs.context.dev/quickstart",
+      "receipt": {
+        "tool": "quick-read",
+        "total_calls": 1,
+        "total_credits_used": 0,
+        "total_elapsed_ms": 282,
+        "calls": [
+          {
+            "method": "GET",
+            "endpoint": "r.context.dev",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 282,
+            "request_id": "160cea25-b243-43a2-bffe-a305786c8aba",
+            "note": "keyless"
+          }
+        ]
+      }
+    },
+    {
+      "tool": "quick-read (search)",
+      "command": "ctx-tools quick-read search \"context.dev web scrape\" --num 5",
+      "receipt": {
+        "tool": "quick-read",
+        "total_calls": 1,
+        "total_credits_used": 0,
+        "total_elapsed_ms": 1068,
+        "calls": [
+          {
+            "method": "GET",
+            "endpoint": "s.context.dev",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 1068,
+            "request_id": "b8f1efde-0f83-4000-97c6-2009e86f48ef",
+            "note": "keyless"
+          }
+        ]
+      }
+    },
+    {
+      "tool": "docs-mirror",
+      "command": "ctx-tools docs-mirror https://docs.context.dev/introduction --out-dir ./out/docs --max-pages 3 --max-depth 1",
+      "receipt": {
+        "tool": "docs-mirror",
+        "total_calls": 2,
+        "total_credits_used": 3,
+        "total_elapsed_ms": 739,
+        "calls": [
+          {
+            "method": "GET",
+            "endpoint": "/web/urls",
+            "status": 200,
+            "credits_used": 1,
+            "elapsed_ms": 229,
+            "request_id": "178755e8-fc6f-4fc3-9040-50ece7d5c11a",
+            "note": "map docs.context.dev"
+          },
+          {
+            "method": "POST",
+            "endpoint": "/web/crawl",
+            "status": 200,
+            "credits_used": 2,
+            "elapsed_ms": 510,
+            "request_id": "0d693f68-c174-4e0a-8103-59f1b3d55fd7",
+            "note": "crawl maxPages=3"
+          }
+        ]
+      },
+      "summary": {
+        "start_url": "https://docs.context.dev/introduction",
+        "mapped_url_count": 9,
+        "pages_saved": 2,
+        "credits_used": 3,
+        "files": [
+          {
+            "file": "001-introduction.md",
+            "source_url": "https://docs.context.dev/introduction",
+            "title": "Context.dev: the web data API - Context.dev",
+            "bytes": 5148,
+            "sha256": "9964666e96a42b12652e795af72587cde1ba866c5b49b226386bee15ea4509ff"
+          },
+          {
+            "file": "002-api-reference-web-scraping-scrape.md",
+            "source_url": "https://docs.context.dev/api-reference/web-scraping/scrape",
+            "title": "Scrape Anything - Context.dev",
+            "bytes": 31010,
+            "sha256": "57b7ae222f2d300e76882a5c10dacbb8b457cfbf95a8c474f104b7c09063375d"
+          }
+        ]
+      }
+    },
+    {
+      "tool": "changelog-watch (create)",
+      "command": "ctx-tools changelog-watch create --url https://docs.context.dev/changelog --name smoke-verify-temp --instructions \"Report new API releases only.\"",
+      "receipt": {
+        "tool": "changelog-watch",
+        "total_calls": 1,
+        "total_credits_used": 0,
+        "total_elapsed_ms": 686,
+        "calls": [
+          {
+            "method": "POST",
+            "endpoint": "/monitors",
+            "status": 201,
+            "credits_used": 0,
+            "elapsed_ms": 686,
+            "request_id": "4db3ec1f-ccdb-4429-bfaa-f53a39a8409e",
+            "note": "create page monitor"
+          }
+        ]
+      },
+      "note": "Create returns 0 credits synchronously; initial baseline run is billed separately (1 credit) asynchronously."
+    },
+    {
+      "tool": "changelog-watch (list)",
+      "command": "ctx-tools changelog-watch list",
+      "receipt": {
+        "tool": "changelog-watch",
+        "total_calls": 1,
+        "total_credits_used": 0,
+        "total_elapsed_ms": 245,
+        "calls": [
+          {
+            "method": "GET",
+            "endpoint": "/monitors",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 245,
+            "request_id": "8525a4ff-c491-452b-b40f-bd861c1d7fab",
+            "note": "list monitors (0 cr)"
+          }
+        ]
+      }
+    },
+    {
+      "tool": "changelog-watch (delete)",
+      "command": "ctx-tools changelog-watch delete --monitor-id <monitor_id>",
+      "receipt": {
+        "tool": "changelog-watch",
+        "total_calls": 1,
+        "total_credits_used": 0,
+        "total_elapsed_ms": 778,
+        "calls": [
+          {
+            "method": "DELETE",
+            "endpoint": "/monitors/mon_e43e23264ec341eb9cf2d3911af0d775",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 778,
+            "request_id": "7a860430-262a-4063-8151-0682f787c008",
+            "note": "delete monitor mon_e43e23264ec341eb9cf2d3911af0d775"
+          }
+        ]
+      }
+    },
+    {
+      "tool": "parse-doc",
+      "command": "ctx-tools parse-doc ./invoice-sample.pdf --start-page 1 --end-page 1 --out ./invoice.md",
+      "receipt": {
+        "tool": "parse-doc",
+        "total_calls": 1,
+        "total_credits_used": 1,
+        "total_elapsed_ms": 1523,
+        "calls": [
+          {
+            "method": "POST",
+            "endpoint": "/parse",
+            "status": 200,
+            "credits_used": 1,
+            "elapsed_ms": 1523,
+            "request_id": "1c4893b0-f8ca-4f21-a41f-58c5a735537e",
+            "note": "parse .pdf"
+          }
+        ]
+      }
+    },
+    {
+      "tool": "batch-scrape",
+      "command": "ctx-tools batch-scrape --urls-file urls.txt --out results.ndjson",
+      "receipt": {
+        "tool": "batch-scrape",
+        "total_calls": 31,
+        "total_credits_used": 0,
+        "total_elapsed_ms": 3666,
+        "calls": [
+          {
+            "method": "POST",
+            "endpoint": "/batch/submit",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 322,
+            "request_id": "ae7019d4-44ab-4211-a308-405e24ab877d",
+            "note": "batch submit (2 urls)"
+          },
+          {
+            "method": "GET",
+            "endpoint": "/batch/batch_c68577c4ba93af23acb0d368d1c2458d",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 100,
+            "request_id": "fe5bd423-ed39-4a8f-b01f-d6812be51aea",
+            "note": "poll batch (0 cr)"
+          },
+          {
+            "method": "GET",
+            "endpoint": "/batch/batch_c68577c4ba93af23acb0d368d1c2458d",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 108,
+            "request_id": "3f11b1a2-2382-41a2-9f45-93a50befbc93",
+            "note": "poll batch (0 cr)"
+          },
+          {
+            "method": "GET",
+            "endpoint": "/batch/batch_c68577c4ba93af23acb0d368d1c2458d",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 114,
+            "request_id": "bf112f24-4cfc-41b3-aa0e-a4dddf71bec5",
+            "note": "poll batch (0 cr)"
+          },
+          {
+            "method": "GET",
+            "endpoint": "/batch/batch_c68577c4ba93af23acb0d368d1c2458d",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 99,
+            "request_id": "4c4dd2fc-50ef-4e32-923d-fefa78b66a1a",
+            "note": "poll batch (0 cr)"
+          },
+          {
+            "method": "GET",
+            "endpoint": "/batch/batch_c68577c4ba93af23acb0d368d1c2458d",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 126,
+            "request_id": "40dac2ee-eddf-4b37-ac1a-13f200ebd7ce",
+            "note": "poll batch (0 cr)"
+          },
+          {
+            "method": "GET",
+            "endpoint": "/batch/batch_c68577c4ba93af23acb0d368d1c2458d",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 107,
+            "request_id": "29171750-3265-4d6e-b057-76715c1c1dec",
+            "note": "poll batch (0 cr)"
+          },
+          {
+            "method": "GET",
+            "endpoint": "/batch/batch_c68577c4ba93af23acb0d368d1c2458d",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 146,
+            "request_id": "d9583a11-3e89-44f6-b6ea-1494e4f80499",
+            "note": "poll batch (0 cr)"
+          },
+          {
+            "method": "GET",
+            "endpoint": "/batch/batch_c68577c4ba93af23acb0d368d1c2458d",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 101,
+            "request_id": "97a8bfbb-ce50-4cfe-b74e-c37a938b6aa1",
+            "note": "poll batch (0 cr)"
+          },
+          {
+            "method": "GET",
+            "endpoint": "/batch/batch_c68577c4ba93af23acb0d368d1c2458d",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 110,
+            "request_id": "f64e59f4-77af-48af-b667-7101674d9ac0",
+            "note": "poll batch (0 cr)"
+          },
+          {
+            "method": "GET",
+            "endpoint": "/batch/batch_c68577c4ba93af23acb0d368d1c2458d",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 102,
+            "request_id": "49ff443e-102a-4926-b8e1-387e159599ce",
+            "note": "poll batch (0 cr)"
+          },
+          {
+            "method": "GET",
+            "endpoint": "/batch/batch_c68577c4ba93af23acb0d368d1c2458d",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 108,
+            "request_id": "3c4d182e-1525-4fc2-a0a3-00d1bc9f4c17",
+            "note": "poll batch (0 cr)"
+          },
+          {
+            "method": "GET",
+            "endpoint": "/batch/batch_c68577c4ba93af23acb0d368d1c2458d",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 150,
+            "request_id": "9f0fd25a-f915-47b2-922e-17bcb0a51bca",
+            "note": "poll batch (0 cr)"
+          },
+          {
+            "method": "GET",
+            "endpoint": "/batch/batch_c68577c4ba93af23acb0d368d1c2458d",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 111,
+            "request_id": "7a54c9d5-a850-4688-8877-22bbcd744165",
+            "note": "poll batch (0 cr)"
+          },
+          {
+            "method": "GET",
+            "endpoint": "/batch/batch_c68577c4ba93af23acb0d368d1c2458d",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 116,
+            "request_id": "d1beda9e-8e74-45f4-b147-465cc9eec254",
+            "note": "poll batch (0 cr)"
+          },
+          {
+            "method": "GET",
+            "endpoint": "/batch/batch_c68577c4ba93af23acb0d368d1c2458d",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 97,
+            "request_id": "399ed932-53fd-4ae9-9d94-b712544ce77b",
+            "note": "poll batch (0 cr)"
+          },
+          {
+            "method": "GET",
+            "endpoint": "/batch/batch_c68577c4ba93af23acb0d368d1c2458d",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 111,
+            "request_id": "95406d2f-54f0-4b9f-a03b-4e79e07e5606",
+            "note": "poll batch (0 cr)"
+          },
+          {
+            "method": "GET",
+            "endpoint": "/batch/batch_c68577c4ba93af23acb0d368d1c2458d",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 102,
+            "request_id": "38e0f582-fece-4621-bf2a-eec2b621a810",
+            "note": "poll batch (0 cr)"
+          },
+          {
+            "method": "GET",
+            "endpoint": "/batch/batch_c68577c4ba93af23acb0d368d1c2458d",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 119,
+            "request_id": "fd7194f7-6f2f-4517-bbd1-d8a50de64821",
+            "note": "poll batch (0 cr)"
+          },
+          {
+            "method": "GET",
+            "endpoint": "/batch/batch_c68577c4ba93af23acb0d368d1c2458d",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 99,
+            "request_id": "544a02b1-a1c5-40e0-974b-3538670114d7",
+            "note": "poll batch (0 cr)"
+          },
+          {
+            "method": "GET",
+            "endpoint": "/batch/batch_c68577c4ba93af23acb0d368d1c2458d",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 106,
+            "request_id": "03219981-611e-4450-8c33-f64d91c22d50",
+            "note": "poll batch (0 cr)"
+          },
+          {
+            "method": "GET",
+            "endpoint": "/batch/batch_c68577c4ba93af23acb0d368d1c2458d",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 137,
+            "request_id": "5135ac75-f372-4cd7-9fe1-a06d2d72ae96",
+            "note": "poll batch (0 cr)"
+          },
+          {
+            "method": "GET",
+            "endpoint": "/batch/batch_c68577c4ba93af23acb0d368d1c2458d",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 93,
+            "request_id": "e195af66-a925-4857-b804-80c65a2d4782",
+            "note": "poll batch (0 cr)"
+          },
+          {
+            "method": "GET",
+            "endpoint": "/batch/batch_c68577c4ba93af23acb0d368d1c2458d",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 101,
+            "request_id": "78f5694c-3bb0-4fa1-becb-52b637007dc6",
+            "note": "poll batch (0 cr)"
+          },
+          {
+            "method": "GET",
+            "endpoint": "/batch/batch_c68577c4ba93af23acb0d368d1c2458d",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 101,
+            "request_id": "03252972-cc30-4be5-9797-2c92285965ea",
+            "note": "poll batch (0 cr)"
+          },
+          {
+            "method": "GET",
+            "endpoint": "/batch/batch_c68577c4ba93af23acb0d368d1c2458d",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 94,
+            "request_id": "447db5c7-1afe-4954-8872-270ab0e3843f",
+            "note": "poll batch (0 cr)"
+          },
+          {
+            "method": "GET",
+            "endpoint": "/batch/batch_c68577c4ba93af23acb0d368d1c2458d",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 108,
+            "request_id": "cd042b52-cfc4-4065-abfb-bad9158d366a",
+            "note": "poll batch (0 cr)"
+          },
+          {
+            "method": "GET",
+            "endpoint": "/batch/batch_c68577c4ba93af23acb0d368d1c2458d",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 105,
+            "request_id": "13794250-bf71-46db-9ef3-adced31aec43",
+            "note": "poll batch (0 cr)"
+          },
+          {
+            "method": "GET",
+            "endpoint": "/batch/batch_c68577c4ba93af23acb0d368d1c2458d",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 91,
+            "request_id": "ec40a6cf-a54a-4bb0-97c9-6c4c82e110aa",
+            "note": "poll batch (0 cr)"
+          },
+          {
+            "method": "GET",
+            "endpoint": "/batch/batch_c68577c4ba93af23acb0d368d1c2458d",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 110,
+            "request_id": "512209e0-0ef1-4600-bab1-44b0dc3d3dad",
+            "note": "poll batch (0 cr)"
+          },
+          {
+            "method": "GET",
+            "endpoint": "/batch/batch_c68577c4ba93af23acb0d368d1c2458d/results",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 172,
+            "request_id": "b4f11e4e-daa5-4419-a24d-d68ffa1c1001",
+            "note": "fetch batch results (0 cr)"
+          }
+        ]
+      },
+      "summary": {
+        "batch_id": "batch_c68577c4ba93af23acb0d368d1c2458d",
+        "status": "completed",
+        "submitted_urls": 2,
+        "records_saved": 2,
+        "credits": {
+          "reserved": 2,
+          "refunded": 0,
+          "ocr_charged": 0,
+          "net": 2
+        }
+      }
+    }
+  ]
+}

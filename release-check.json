@@ -1,0 +1,41 @@
+{
+  "exclude": [],
+  "approvals": [],
+  "quickstart": [
+    {
+      "file": "README.md",
+      "line": 17,
+      "argv": [
+        "pip",
+        "install",
+        "-e",
+        "."
+      ]
+    },
+    {
+      "file": "README.md",
+      "line": 20,
+      "argv": [
+        "ctx-tools",
+        "--version"
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "role": "tests",
+      "argv": [
+        "python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-v"
+      ]
+    }
+  ],
+  "verify_tools": [
+    "git"
+  ]
+}

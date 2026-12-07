@@ -1,0 +1,154 @@
+{
+  "verified_at": "2026-12-07",
+  "suite": "02-social-mining",
+  "runs": [
+    {
+      "tool": "reddit-mine",
+      "command": "ctx-tools reddit-mine --subreddit ClaudeCode --query autocompact --limit 10 --deep-posts 1 --comment-limit 20",
+      "receipt": {
+        "tool": "reddit-mine",
+        "total_calls": 2,
+        "total_credits_used": 2,
+        "total_elapsed_ms": 671,
+        "calls": [
+          {
+            "method": "POST",
+            "endpoint": "/web/scrape",
+            "status": 200,
+            "credits_used": 1,
+            "elapsed_ms": 338,
+            "request_id": "ab7335e0-5fac-4d54-910a-f118a0a61219",
+            "note": "reddit-search limit=10"
+          },
+          {
+            "method": "POST",
+            "endpoint": "/web/scrape",
+            "status": 200,
+            "credits_used": 1,
+            "elapsed_ms": 333,
+            "request_id": "3948572c-5182-4184-8581-7307ac628031",
+            "note": "reddit-post comments<=20"
+          }
+        ]
+      },
+      "posts_found": 10,
+      "deep_threads_fetched": 1
+    },
+    {
+      "tool": "tiktok-spy",
+      "command": "ctx-tools tiktok-spy --tag aiwriting --top-comments-for 1",
+      "receipt": {
+        "tool": "tiktok-spy",
+        "total_calls": 2,
+        "total_credits_used": 2,
+        "total_elapsed_ms": 19864,
+        "calls": [
+          {
+            "method": "POST",
+            "endpoint": "/web/scrape",
+            "status": 200,
+            "credits_used": 1,
+            "elapsed_ms": 12953,
+            "request_id": "2b2e8bc8-4aa3-4513-9ec5-b96102855505",
+            "note": "tiktok-feed"
+          },
+          {
+            "method": "POST",
+            "endpoint": "/web/scrape",
+            "status": 200,
+            "credits_used": 1,
+            "elapsed_ms": 6911,
+            "request_id": "a62a9e01-3949-44be-a2bb-e72b6179b5b8",
+            "note": "tiktok-comments"
+          }
+        ]
+      },
+      "videos_found": 30
+    },
+    {
+      "tool": "instagram-radar",
+      "command": "ctx-tools instagram-radar --tag solofounder --deep-posts 1",
+      "receipt": {
+        "tool": "instagram-radar",
+        "total_calls": 2,
+        "total_credits_used": 2,
+        "total_elapsed_ms": 2351,
+        "calls": [
+          {
+            "method": "POST",
+            "endpoint": "/web/scrape",
+            "status": 200,
+            "credits_used": 1,
+            "elapsed_ms": 1179,
+            "request_id": "d18a44f2-ab02-47f2-84d8-f126fe938605",
+            "note": "instagram-feed"
+          },
+          {
+            "method": "POST",
+            "endpoint": "/web/scrape",
+            "status": 200,
+            "credits_used": 1,
+            "elapsed_ms": 1172,
+            "request_id": "f29d7b30-b1b1-441d-9e0f-6c57fbf60f5e",
+            "note": "instagram-post"
+          }
+        ]
+      },
+      "posts_found": 12
+    },
+    {
+      "tool": "youtube-vault",
+      "command": "ctx-tools youtube-vault https://www.youtube.com/watch?v=3y2PE1t5yFg --ask \"How should you keep CLAUDE.md tidy?\"",
+      "receipt": {
+        "tool": "youtube-vault",
+        "total_calls": 1,
+        "total_credits_used": 2,
+        "total_elapsed_ms": 906,
+        "calls": [
+          {
+            "method": "POST",
+            "endpoint": "/web/scrape",
+            "status": 200,
+            "credits_used": 2,
+            "elapsed_ms": 906,
+            "request_id": "0b4e15ae-6f15-4808-9e33-8ea1ae87a627",
+            "note": "youtube transcript +highlights"
+          }
+        ]
+      },
+      "transcript_chars": 7872,
+      "highlights_returned": true
+    },
+    {
+      "tool": "weekly-radar",
+      "command": "ctx-tools weekly-radar --query \"context.dev API\" --query \"MCP server tools\" --out-md digest.md",
+      "receipt": {
+        "tool": "weekly-radar",
+        "total_calls": 2,
+        "total_credits_used": 2,
+        "total_elapsed_ms": 14852,
+        "calls": [
+          {
+            "method": "POST",
+            "endpoint": "/web/search",
+            "status": 200,
+            "credits_used": 1,
+            "elapsed_ms": 13535,
+            "request_id": "73a996e4-f0f0-46a4-aa3f-256cfab22bc9",
+            "note": "radar search"
+          },
+          {
+            "method": "POST",
+            "endpoint": "/web/search",
+            "status": 200,
+            "credits_used": 1,
+            "elapsed_ms": 1317,
+            "request_id": "76eadcdd-e14a-4719-a3c4-8e2323d478e2",
+            "note": "radar search"
+          }
+        ]
+      },
+      "new_urls": 20
+    }
+  ]
+}
