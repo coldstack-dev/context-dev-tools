@@ -70,6 +70,21 @@ from .suite_08_research import (
     run_policy_guard,
     run_scholar_brief,
 )
+from .suite_09_agents import (
+    ALLOWED_MCP_CLIENTS,
+    run_fallback_read,
+    run_highlights_save,
+    run_kb_sync,
+    run_mcp_config,
+    run_profile_reader,
+)
+from .suite_10_creators import (
+    run_guest_prep,
+    run_newsletter_engine,
+    run_question_bank,
+    run_sponsor_card,
+    run_tutorial_check,
+)
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -363,11 +378,12 @@ def _build_parser() -> argparse.ArgumentParser:
     p_pf.add_argument("--out-csv", default=None, help="Optional CSV output path.")
     p_pf.add_argument("--out-json", default=None, help="Optional JSON output path.")
 
-    p_sg = sub.add_parser("styleguide-kit", help="[Suite 6] Extract website design tokens via /v1/web/styleguide (10 cr) -> tokens.css.")
+    p_sg = sub.add_parser("styleguide-kit", help="[Suite 6] Extract website design tokens via /v1/web/styleguide (10 cr) -> tokens.css / DESIGN.md.")
     p_sg.add_argument("--domain", required=True, help="Website domain or URL, e.g. context.dev.")
     p_sg.add_argument("--color-scheme", choices=["light", "dark"], default="light", help="Color scheme (default: light).")
     p_sg.add_argument("--zdr", action="store_true", help="Request Zero Data Retention.")
     p_sg.add_argument("--out-css", default=None, help="Write tokens.css to file (otherwise prints CSS to stdout).")
+    p_sg.add_argument("--out-design-md", default=None, help="Optional DESIGN.md output path for coding agents.")
     p_sg.add_argument("--out-json", default=None, help="Optional full styleguide JSON output path.")
 
     # Suite 7: Designers, Frontend & Visual QA
@@ -456,6 +472,84 @@ def _build_parser() -> argparse.ArgumentParser:
     p_pg.add_argument("--dry-run", action="store_true", help="Validate & preview request without calling API (0 cr).")
     p_pg.add_argument("--out-md", default=None, help="Write Markdown output to file (for scrape).")
 
+    # Suite 9: Coding Agents, MCP & Zero-Bloat AI Workflows
+    p_mc = sub.add_parser("mcp-config", help="[Suite 9] Generate keyless https://mcp.context.dev/mcp client configs (0 cr).")
+    p_mc.add_argument("--client", choices=sorted(ALLOWED_MCP_CLIENTS), default="all", help="Target coding agent client.")
+    p_mc.add_argument("--verify-keyless", action="store_true", help="Run a live 0-cr keyless /v1/web/scrape check.")
+    p_mc.add_argument("--verify-url", default="https://docs.context.dev/quickstart", help="URL for --verify-keyless.")
+    p_mc.add_argument("--out-json", default=None, help="Optional JSON output path.")
+
+    p_hs = sub.add_parser("highlights-save", help="[Suite 9] Extract Highlights passages & measure char/token savings (2 cr).")
+    p_hs.add_argument("--url", required=True, help="Public page URL to read.")
+    p_hs.add_argument("--query", required=True, help="Focused question for Highlights.")
+    p_hs.add_argument("--max-chars", type=int, default=2000, help="Max Highlight chars (100-20000, default: 2000).")
+    p_hs.add_argument("--no-compare-markdown", action="store_true", help="Skip requesting full Markdown comparison.")
+    p_hs.add_argument("--zdr", action="store_true", help="Request Zero Data Retention.")
+    p_hs.add_argument("--out-md", default=None, help="Optional Markdown output path.")
+    p_hs.add_argument("--out-json", default=None, help="Optional JSON output path.")
+
+    p_pr = sub.add_parser("profile-reader", help="[Suite 9] List Browser Profiles (0 cr) or scrape via sharedParams.profile.")
+    p_pr.add_argument("action", choices=["list", "scrape"])
+    p_pr.add_argument("--url", default=None, help="Target URL (for scrape).")
+    p_pr.add_argument("--profile-id", default=None, help="Existing Browser Profile ID (prof_...).")
+    p_pr.add_argument("--new-profile", action="store_true", help="Create a new Browser Profile session (paid/grant).")
+    p_pr.add_argument("--dry-run", action="store_true", help="Preview scrape payload without calling API (0 cr).")
+    p_pr.add_argument("--zdr", action="store_true", help="Request Zero Data Retention.")
+    p_pr.add_argument("--out-md", default=None, help="Optional Markdown output path.")
+
+    p_ks = sub.add_parser("kb-sync", help="[Suite 9] Incrementally sync new web docs into local Markdown + SHA-256 manifest.")
+    p_ks.add_argument("--url", required=True, help="Starting docs/site URL to map & sync.")
+    p_ks.add_argument("--out-dir", required=True, help="Local directory for synced Markdown + SYNC_MANIFEST.json.")
+    p_ks.add_argument("--url-regex", default=None, help="Optional regex filter passed to /v1/web/urls.")
+    p_ks.add_argument("--max-new-pages", type=int, default=3, help="Max new pages to scrape this run (1-50, default: 3).")
+    p_ks.add_argument("--force", action="store_true", help="Re-scrape pages already in SYNC_MANIFEST.json.")
+    p_ks.add_argument("--zdr", action="store_true", help="Request Zero Data Retention.")
+
+    p_fr = sub.add_parser("fallback-read", help="[Suite 9] Self-healing read ladder: r.context.dev (0 cr) -> keyless -> keyed.")
+    p_fr.add_argument("--url", required=True, help="Public page URL to read.")
+    p_fr.add_argument("--query", default=None, help="Optional Highlights question (jumps straight to keyed Highlights, 2 cr).")
+    p_fr.add_argument("--allow-keyed", action="store_true", help="Escalate to keyed /v1/web/scrape if keyless rungs fail.")
+    p_fr.add_argument("--out-md", default=None, help="Optional Markdown output path.")
+
+    # Suite 10: Solo Creators, Newsletter Writers & Indie Educators
+    p_ne = sub.add_parser("newsletter-engine", help="[Suite 10] Weekly newsletter outline from News + Reddit (+ optional YouTube).")
+    p_ne.add_argument("--topic", required=True, help="Industry or newsletter topic query.")
+    p_ne.add_argument("--subreddit", required=True, help="Subreddit for weekly community pulse (e.g., ClaudeCode).")
+    p_ne.add_argument("--youtube-url", default=None, help="Optional featured YouTube video URL (+1 cr).")
+    p_ne.add_argument("--news-limit", type=int, default=8, help="Number of news stories (1-50, default: 8).")
+    p_ne.add_argument("--reddit-limit", type=int, default=10, help="Number of Reddit posts (1-100, default: 10).")
+    p_ne.add_argument("--out-md", default=None, help="Optional Markdown outline path.")
+    p_ne.add_argument("--out-json", default=None, help="Optional JSON output path.")
+
+    p_gp = sub.add_parser("guest-prep", help="[Suite 10] Build a podcast/YouTube guest dossier from search + Brand/YouTube.")
+    p_gp.add_argument("--guest", required=True, help="Guest full name.")
+    p_gp.add_argument("--company-domain", default=None, help="Optional company domain for Brand lookup (+10 cr std).")
+    p_gp.add_argument("--youtube-url", default=None, help="Optional past YouTube interview URL for Highlights (+2 cr).")
+    p_gp.add_argument("--out-md", default=None, help="Optional Markdown dossier path.")
+    p_gp.add_argument("--out-json", default=None, help="Optional JSON output path.")
+
+    p_qb = sub.add_parser("question-bank", help="[Suite 10] Mine audience questions from Reddit (+ optional TikTok) to CSV/MD.")
+    p_qb.add_argument("--subreddit", required=True, help="Subreddit to scan for audience questions.")
+    p_qb.add_argument("--tiktok-tag", default=None, help="Optional TikTok hashtag (without #) (+1 cr).")
+    p_qb.add_argument("--limit", type=int, default=25, help="Max Reddit posts to scan (1-200, default: 25).")
+    p_qb.add_argument("--out-csv", default=None, help="Optional CSV output path.")
+    p_qb.add_argument("--out-md", default=None, help="Optional Markdown output path.")
+
+    p_sc = sub.add_parser("sponsor-card", help="[Suite 10] Generate sponsor HTML card + Logo Link embed from domain.")
+    p_sc.add_argument("--domain", required=True, help="Sponsor domain, e.g. context.dev.")
+    p_sc.add_argument("--public-client-id", default="YOUR_LOGOLINK_CLIENT_ID", help="Logo Link public client ID.")
+    p_sc.add_argument("--cta-url", default=None, help="Optional tracking/landing URL for sponsor CTA.")
+    p_sc.add_argument("--out-html", default=None, help="Optional HTML sponsor card output path.")
+    p_sc.add_argument("--out-md", default=None, help="Optional Markdown sponsor snippet path.")
+
+    p_tc = sub.add_parser("tutorial-check", help="[Suite 10] Fact-check tutorial claims against official docs via Highlights.")
+    p_tc.add_argument("--docs-url", required=True, help="Official documentation URL to check against.")
+    p_tc.add_argument("--claim", action="append", default=[], help="Tutorial claim/question to check (repeatable).")
+    p_tc.add_argument("--claims-file", default=None, help="Optional text file with one claim per line.")
+    p_tc.add_argument("--max-chars", type=int, default=1200, help="Max Highlight chars per claim (100-20000).")
+    p_tc.add_argument("--out-md", default=None, help="Optional Markdown checklist path.")
+    p_tc.add_argument("--out-json", default=None, help="Optional JSON output path.")
+
     return parser
 
 
@@ -472,6 +566,12 @@ def _needs_key(args: argparse.Namespace) -> bool:
         return False
     if args.command == "policy-guard" and args.dry_run and args.action in {"create-policy", "scrape"}:
         return False
+    if args.command == "mcp-config":
+        return False
+    if args.command == "profile-reader" and args.action == "scrape" and args.dry_run:
+        return False
+    if args.command == "fallback-read" and not args.allow_keyed and not args.query:
+        return False
     return True
 
 
@@ -483,6 +583,7 @@ def _validate_cli_output_paths(args: argparse.Namespace) -> None:
         ("out_json", "--out-json"),
         ("out_csv", "--out-csv"),
         ("out_css", "--out-css"),
+        ("out_design_md", "--out-design-md"),
         ("out_html", "--out-html"),
         ("state_file", "--state-file"),
     )
@@ -493,12 +594,27 @@ def _validate_cli_output_paths(args: argparse.Namespace) -> None:
         ("format_file", "--format-file"),
         ("urls_file", "--urls-file"),
         ("queries_file", "--queries-file"),
+        ("claims_file", "--claims-file"),
         ("body_file", "--body-file"),
         ("secret_file", "--secret-file"),
         ("file", "file"),
     )
+    extra_outputs: list[tuple[str, str | Path | None]] = [(flag, getattr(args, attr, None)) for attr, flag in output_attrs]
+    if args.command == "kb-sync" and getattr(args, "out_dir", None):
+        out_dir_raw = str(args.out_dir)
+        if not out_dir_raw.strip():
+            raise ContextDevError("--out-dir must not be empty.")
+        out_dir_resolved = Path(out_dir_raw).resolve()
+        extra_outputs.append(("--out-dir manifest", Path(out_dir_raw) / "SYNC_MANIFEST.json"))
+        for check_attr, check_flag in (("receipt", "--receipt"), ("key_file", "--key-file")):
+            c_val = getattr(args, check_attr, None)
+            if not c_val:
+                continue
+            p_chk = Path(str(c_val)).expanduser().resolve() if check_flag == "--key-file" else Path(str(c_val)).resolve()
+            if p_chk == out_dir_resolved or out_dir_resolved in p_chk.parents:
+                raise ContextDevError(f"{check_flag} must not reside inside kb-sync --out-dir: {c_val}")
     validate_output_paths(
-        *((flag, getattr(args, attr, None)) for attr, flag in output_attrs),
+        *extra_outputs,
         input_pairs=tuple((flag, getattr(args, attr, None)) for attr, flag in input_attrs),
     )
 
@@ -865,9 +981,10 @@ def main(argv: list[str] | None = None) -> int:
                 color_scheme=args.color_scheme,
                 zdr=args.zdr,
                 out_css=args.out_css,
+                out_design_md=args.out_design_md,
                 out_json=args.out_json,
             )
-            if args.out_css is None:
+            if args.out_css is None and args.out_design_md is None:
                 print(result["tokens_css"], end="")
                 if args.receipt:
                     client.ledger.save(args.receipt)
@@ -998,6 +1115,125 @@ def main(argv: list[str] | None = None) -> int:
                         client.ledger.save(args.receipt)
                     return 0
                 result = {k: v for k, v in result.items() if k != "markdown"}
+        elif args.command == "mcp-config":
+            use_client = client if args.verify_keyless else None
+            result = run_mcp_config(
+                use_client,
+                target_client=args.client,
+                verify_keyless=args.verify_keyless,
+                verify_url=args.verify_url,
+                out_json=args.out_json,
+            )
+        elif args.command == "highlights-save":
+            result = run_highlights_save(
+                client,
+                url=args.url,
+                query=args.query,
+                max_chars=args.max_chars,
+                compare_markdown=not args.no_compare_markdown,
+                zdr=args.zdr,
+                out_md=args.out_md,
+                out_json=args.out_json,
+            )
+        elif args.command == "profile-reader":
+            use_client = None if (args.action == "scrape" and args.dry_run) else client
+            result = run_profile_reader(
+                use_client,
+                action=args.action,
+                url=args.url,
+                profile_id=args.profile_id,
+                create_new_profile=args.new_profile,
+                dry_run=args.dry_run,
+                zdr=args.zdr,
+                out_md=args.out_md,
+            )
+            if args.action == "scrape" and not args.dry_run:
+                if args.out_md is None:
+                    print(result["markdown"])
+                    if args.receipt:
+                        client.ledger.save(args.receipt)
+                    return 0
+                result = {k: v for k, v in result.items() if k != "markdown"}
+        elif args.command == "kb-sync":
+            result = run_kb_sync(
+                client,
+                start_url=args.url,
+                out_dir=args.out_dir,
+                url_regex=args.url_regex,
+                max_new_pages=args.max_new_pages,
+                force=args.force,
+                zdr=args.zdr,
+            )
+        elif args.command == "fallback-read":
+            result = run_fallback_read(
+                client,
+                url=args.url,
+                query=args.query,
+                allow_keyed=args.allow_keyed,
+                out_md=args.out_md,
+            )
+            if args.out_md is None:
+                print(result["content"])
+                if args.receipt:
+                    client.ledger.save(args.receipt)
+                return 0
+            result = {k: v for k, v in result.items() if k != "content"}
+        elif args.command == "newsletter-engine":
+            result = run_newsletter_engine(
+                client,
+                topic=args.topic,
+                subreddit=args.subreddit,
+                youtube_url=args.youtube_url,
+                news_limit=args.news_limit,
+                reddit_limit=args.reddit_limit,
+                out_md=args.out_md,
+                out_json=args.out_json,
+            )
+        elif args.command == "guest-prep":
+            result = run_guest_prep(
+                client,
+                guest_name=args.guest,
+                company_domain=args.company_domain,
+                youtube_url=args.youtube_url,
+                out_md=args.out_md,
+                out_json=args.out_json,
+            )
+        elif args.command == "question-bank":
+            result = run_question_bank(
+                client,
+                subreddit=args.subreddit,
+                tiktok_tag=args.tiktok_tag,
+                limit=args.limit,
+                out_csv=args.out_csv,
+                out_md=args.out_md,
+            )
+        elif args.command == "sponsor-card":
+            result = run_sponsor_card(
+                client,
+                domain=args.domain,
+                public_client_id=args.public_client_id,
+                cta_url=args.cta_url,
+                out_html=args.out_html,
+                out_md=args.out_md,
+            )
+            if args.out_html is not None:
+                result = {k: v for k, v in result.items() if k != "card_html"}
+        elif args.command == "tutorial-check":
+            claims = list(args.claim)
+            if args.claims_file is not None:
+                try:
+                    c_lines = Path(args.claims_file).read_text(encoding="utf-8").splitlines()
+                except (OSError, UnicodeError) as exc:
+                    raise ContextDevError(f"Failed to read --claims-file: {exc}") from exc
+                claims.extend(ln.strip() for ln in c_lines if ln.strip() and not ln.strip().startswith("#"))
+            result = run_tutorial_check(
+                client,
+                docs_url=args.docs_url,
+                claims=claims,
+                max_chars=args.max_chars,
+                out_md=args.out_md,
+                out_json=args.out_json,
+            )
         else:
             parser.error(f"Unknown command: {args.command}")
 

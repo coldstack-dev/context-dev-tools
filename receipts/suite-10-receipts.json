@@ -1,0 +1,141 @@
+{
+  "verified_at": "2026-12-07",
+  "suite": "10-solo-creators",
+  "runs": [
+    {
+      "tool": "newsletter-engine",
+      "command": "ctx-tools newsletter-engine --topic 'open source AI coding agents' --subreddit LocalLLaMA --news-limit 5 --reddit-limit 5 --out-md ./out/newsletter.md",
+      "receipt": {
+        "tool": "newsletter-engine",
+        "total_calls": 2,
+        "total_credits_used": 2,
+        "total_elapsed_ms": 935,
+        "calls": [
+          {
+            "method": "POST",
+            "endpoint": "/news/search",
+            "status": 200,
+            "credits_used": 1,
+            "elapsed_ms": 523,
+            "request_id": "6ff8a2a0-1b04-4476-959d-f2374e697f4a",
+            "note": "newsletter news/search"
+          },
+          {
+            "method": "POST",
+            "endpoint": "/web/scrape",
+            "status": 200,
+            "credits_used": 1,
+            "elapsed_ms": 412,
+            "request_id": "86205357-98c5-4a1e-8ff5-6492587e48c7",
+            "note": "newsletter reddit r/LocalLLaMA"
+          }
+        ]
+      },
+      "news_count": 5,
+      "reddit_count": 5
+    },
+    {
+      "tool": "guest-prep",
+      "command": "ctx-tools guest-prep --guest 'Simon Willison' --company-domain context.dev --out-md ./out/guest-prep.md",
+      "receipt": {
+        "tool": "guest-prep",
+        "total_calls": 2,
+        "total_credits_used": 1,
+        "total_elapsed_ms": 952,
+        "calls": [
+          {
+            "method": "POST",
+            "endpoint": "/web/search",
+            "status": 200,
+            "credits_used": 1,
+            "elapsed_ms": 814,
+            "request_id": "f4ec3c47-cbd3-4585-9ce0-eca45abffd12",
+            "note": "guest-prep web search"
+          },
+          {
+            "method": "POST",
+            "endpoint": "/brand/retrieve",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 138,
+            "request_id": "75bdb6c2-4a90-4f06-8bc6-2a7ebaf5bc7d",
+            "note": "guest-prep brand context.dev"
+          }
+        ]
+      },
+      "appearances_found": 10,
+      "company_resolved": "context.dev"
+    },
+    {
+      "tool": "question-bank",
+      "command": "ctx-tools question-bank --subreddit learnprogramming --limit 20 --out-csv ./out/questions.csv",
+      "receipt": {
+        "tool": "question-bank",
+        "total_calls": 1,
+        "total_credits_used": 1,
+        "total_elapsed_ms": 843,
+        "calls": [
+          {
+            "method": "POST",
+            "endpoint": "/web/scrape",
+            "status": 200,
+            "credits_used": 1,
+            "elapsed_ms": 843,
+            "request_id": "a385f2e2-da62-48a9-8ab5-c15f7fe2deb8",
+            "note": "question-bank reddit r/learnprogramming"
+          }
+        ]
+      },
+      "posts_scanned": 20,
+      "questions_found": 14
+    },
+    {
+      "tool": "sponsor-card",
+      "command": "ctx-tools sponsor-card --domain context.dev --public-client-id brandLL_demo --out-html ./out/sponsor.html",
+      "receipt": {
+        "tool": "sponsor-card",
+        "total_calls": 1,
+        "total_credits_used": 0,
+        "total_elapsed_ms": 99,
+        "calls": [
+          {
+            "method": "POST",
+            "endpoint": "/brand/retrieve",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 99,
+            "request_id": "d78f10f8-98c1-45dd-9aa8-fe83c829f8c7",
+            "note": "sponsor-card brand context.dev"
+          }
+        ]
+      },
+      "domain": "context.dev",
+      "title": "Context",
+      "accent_color": "#2563eb"
+    },
+    {
+      "tool": "tutorial-check",
+      "command": "ctx-tools tutorial-check --docs-url https://docs.context.dev/account/credits --claim 'Free plan includes 1,000 monthly renewing credits.' --out-md ./out/factcheck.md",
+      "receipt": {
+        "tool": "tutorial-check",
+        "total_calls": 1,
+        "total_credits_used": 2,
+        "total_elapsed_ms": 257,
+        "calls": [
+          {
+            "method": "POST",
+            "endpoint": "/web/scrape",
+            "status": 200,
+            "credits_used": 2,
+            "elapsed_ms": 257,
+            "request_id": "01c246c4-81ff-4ea0-959e-54ee56474831",
+            "note": "tutorial-check highlights"
+          }
+        ]
+      },
+      "claims_checked": 1,
+      "claims_with_evidence": 1
+    }
+  ],
+  "total_credits_used": 6
+}

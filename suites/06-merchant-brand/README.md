@@ -55,11 +55,12 @@ ctx-tools people-find \
   --out-csv ./out/people.csv
 ```
 
-### 30. Extract website design tokens directly into a CSS custom-property file (`10` credits)
+### 30. Extract website design tokens directly into `tokens.css` and a coding-agent `DESIGN.md` (`10` credits)
 ```bash
 ctx-tools styleguide-kit \
   --domain stripe.com \
   --color-scheme light \
   --out-css ./out/tokens.css \
+  --out-design-md ./out/DESIGN.md \
   --out-json ./out/styleguide.json
 ```

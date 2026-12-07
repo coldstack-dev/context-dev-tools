@@ -35,9 +35,9 @@ ctx-tools balance   # Check your remaining balance (0 credits)
 
 ---
 
-## Live-Verified Credit Scorecard (Suites 1-8: 40 Working Tools Today)
+## Live-Verified Credit Scorecard (All 10 Suites: 50 Working Tools Today)
 
-Every single tool below was live-verified on `2026-12-07` against Context.dev (`api.context.dev` for keyed endpoints, `r.context.dev` / `s.context.dev` for keyless `quick-read`, and local `0`-credit previews for `logo-embed` and `policy-guard --dry-run` alongside live API calls). Running **all 40 tool demos end-to-end** cost **`136` credits total** (`134` synchronous request credits + `2` settled async batch credits; scheduled/baseline monitor runs bill separately at `1`-`2` credits per run asynchronously) - roughly **13.6% of the `1,000` free monthly signup credits**.
+Every single tool below was live-verified on `2026-12-07` against Context.dev (`api.context.dev` for keyed and keyless endpoints, `r.context.dev` / `s.context.dev` for keyless `quick-read` and `fallback-read`, and local `0`-credit previews for `logo-embed`, `policy-guard --dry-run`, `mcp-config`, and `profile-reader --dry-run` alongside live API calls). Running **all 50 tool demos end-to-end** cost **`146` credits total** (`144` synchronous request credits + `2` settled async batch credits; scheduled/baseline monitor runs bill separately at `1`-`2` credits per run asynchronously) - roughly **14.6% of the `1,000` free monthly signup credits**.
 
 ### Suite 1: Dev & Engineering Power Tools ([Guide](suites/01-dev-engineering/README.md) · [Receipts](receipts/suite-01-receipts.json))
 
@@ -119,15 +119,50 @@ Every single tool below was live-verified on `2026-12-07` against Context.dev (`
 | 39 | `ctx-tools framework-distill` | Search & distill clean public articles via Highlights (hard anti-piracy blocklist) | **`3` cr** | `9` candidates, `1` page distilled (`0` blocked) in `1.41 s` |
 | 40 | `ctx-tools policy-guard` | Domain allowlist/blocklist + `--zdr` scrape runner & Access Policy builder | **`0` cr** *(dry-run)* · **`1` cr** *(scrape)* | `0` cr policy preview + `13,557`-char allowlisted scrape in `247 ms` |
 
+### Suite 9: Coding Agents, MCP & Zero-Bloat AI Workflows ([Guide](suites/09-coding-agents-mcp/README.md) · [Receipts](receipts/suite-09-receipts.json))
+
+| # | Command | What It Does | Live Measured Cost | Verified Output |
+|---:|---|---|---:|---|
+| 41 | `ctx-tools mcp-config` | Generate keyless `mcp.context.dev` configs for 5 editors + live keyless verify | **`0` cr** | `5` editor configs + `13,557`-char keyless scrape in `196 ms` |
+| 42 | `ctx-tools highlights-save` | Pull focused Highlights & measure character savings vs. full Markdown | **`2` cr** | `1,228` vs. `10,296` chars (**`88.1%` char savings**) in `264 ms` |
+| 43 | `ctx-tools profile-reader` | List Browser Profiles (`0` cr) & preview/run authenticated portal scrapes | **`0` cr** *(list + dry-run)* | Live `GET /org/browser/profiles` (`260 ms`) + `0`-cr preview |
+| 44 | `ctx-tools kb-sync` | Incrementally sync web docs into local Markdown + SHA-256 `SYNC_MANIFEST.json` | **`2` cr** | `220` URLs discovered, `1` page synced in `580 ms` |
+| 45 | `ctx-tools fallback-read` | Self-healing ladder: `r.context.dev` (`0` cr) -> keyless scrape (`0` cr) -> keyed | **`0` cr** | Succeeded on Rung 1 (`13,963` chars) in `174 ms` |
+
+### Suite 10: Solo Creators, Newsletter Writers & Indie Educators ([Guide](suites/10-solo-creators/README.md) · [Receipts](receipts/suite-10-receipts.json))
+
+| # | Command | What It Does | Live Measured Cost | Verified Output |
+|---:|---|---|---:|---|
+| 46 | `ctx-tools newsletter-engine` | Combine News Search + Reddit weekly top (+ optional YouTube) into an outline | **`2` cr** | `5` news stories + `5` `r/LocalLLaMA` posts in `935 ms` |
+| 47 | `ctx-tools guest-prep` | Build a 1-page podcast/YouTube guest dossier from web search + Brand/YouTube | **`1` cr** | `10` appearances + company context resolved in `952 ms` |
+| 48 | `ctx-tools question-bank` | Mine real audience questions from Reddit (+ optional TikTok) into CSV/Markdown | **`1` cr** | `20` posts scanned -> `14` audience questions in `843 ms` |
+| 49 | `ctx-tools sponsor-card` | Generate sponsor HTML card + zero-rehost Logo Link embed from domain | **`0` cr** *(context.dev; `10` cr std)* | Resolved Context (`#2563eb`) + Logo Link card in `99 ms` |
+| 50 | `ctx-tools tutorial-check` | Retrieve Highlights evidence for tutorial claims against official docs | **`2` cr** | `1/1` claim returned docs evidence in `257 ms` |
+
 > **Global Flags (Pass Before Subcommand):** Place `--delay`, `--key-file`, or `--receipt` **before** the subcommand, e.g.:
 > ```bash
 > ctx-tools --delay 0.5 --receipt ./my-receipt.json g2-pain --slug notion
 > ```
-> Receipts record exact `X-Credits-Used`, latency, and `request_id` without ever writing your API key. Note that async batch jobs report `0` on submit/poll HTTP headers and settle credits under `credits.net` once `status == "completed"`.
+> Receipts record exact `X-Credits-Used`, HTTP latency (summed across calls for multi-request tools, excluding local `--delay` pacing), and `request_id` without ever writing your API key. Note that async batch jobs report `0` on submit/poll HTTP headers and settle credits under `credits.net` once `status == "completed"`.
 
 ---
 
-## Full 10-Suite Roadmap (50 Tools Planned)
+## Official 100 Context.dev Use Cases Coverage (`86 / 100` Live Today)
+
+See **[`100-USE-CASES-COVERAGE.md`](100-USE-CASES-COVERAGE.md)** for the full 1-to-1 checklist mapping Context.dev's published **100 Context.dev Use Cases (`#1`-`#100`)** directly to runnable `ctx-tools` commands (`86` live today in `v1.0.0`, `14` queued for future extensions).
+
+---
+
+## 22 Free `0`-Credit Browser Tools (`context.dev/free-tools`)
+
+Need a quick check without even opening a terminal or creating an API key? Context.dev also hosts **22 free browser tools** at **[context.dev/free-tools](https://www.context.dev/free-tools)** (`0` credits, zero signup):
+
+- **Design & Agent Gems:** `design-md-generator` *(or generate `DESIGN.md` from CLI via `ctx-tools styleguide-kit --out-design-md ./DESIGN.md`)*, `ai-seo-geo-checker`, `llms-txt-generator`, `brand-font-finder`, `similar-companies`, `twitter-card-checker`.
+- **Full 22-Tool Catalog:** `ad-maker`, `ai-seo-geo-checker`, `brand-font-finder`, `design-md-generator`, `dns-lookup`, `email-signature`, `image-extractor`, `llms-txt-generator`, `naics-sic-code-lookup`, `ratio-checker`, `robots-txt-tester`, `similar-companies`, `sitemap-builder`, `sitemap-checker`, `structured-data-extractor`, `twitter-card-checker`, `url-extractor`, `url-to-json`, `url-to-markdown`, `user-agent-generator`, `website-screenshot`, `website-to-text`.
+
+---
+
+## Complete 10-Suite Index (50 / 50 Tools Live Today)
 
 | Suite | Focus | Status |
 |---|---|---|
@@ -139,8 +174,8 @@ Every single tool below was live-verified on `2026-12-07` against Context.dev (`
 | **Suite 6** | Merchant, Commerce & Brand-Tech (`tx-clean`, `logo-embed`, `product-track`, `people-find`, `styleguide-kit`) | **LIVE TODAY** |
 | **Suite 7** | Designers, Frontend & Visual QA (`theme-diff`, `brand-kit`, `ui-snap`, `asset-audit`, `link-audit`) | **LIVE TODAY** |
 | **Suite 8** | Researchers, Analysts & Privacy (`scholar-brief`, `entity-news`, `page-extract`, `framework-distill`, `policy-guard`) | **LIVE TODAY** |
-| **Suite 9** | Coding Agents & MCP (keyless MCP setup, Highlights token-saver, authenticated Browser Profiles, local Markdown sync, fallback ladder) | Shipping next |
-| **Suite 10** | Solo Creators & Newsletter Writers (weekly newsletter research engine, podcast guest prep, audience question bank, sponsor cards, tutorial fact-checker) | Shipping next |
+| **Suite 9** | Coding Agents & MCP (`mcp-config`, `highlights-save`, `profile-reader`, `kb-sync`, `fallback-read`) | **LIVE TODAY** |
+| **Suite 10** | Solo Creators & Newsletters (`newsletter-engine`, `guest-prep`, `question-bank`, `sponsor-card`, `tutorial-check`) | **LIVE TODAY** |
 
 ---
 
