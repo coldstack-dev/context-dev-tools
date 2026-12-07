@@ -27,12 +27,26 @@
     },
     {
       "tool": "logo-embed",
-      "command": "ctx-tools logo-embed --domain context.dev (0 cr) + --search str (1 cr) + --ticker AAPL --resolve-ticker (10 cr)",
+      "mode": "logo-link",
+      "command": "ctx-tools logo-embed --domain context.dev --public-client-id brandLL_demo",
       "receipt": {
         "tool": "logo-embed",
-        "total_calls": 2,
-        "total_credits_used": 11,
-        "total_elapsed_ms": 757,
+        "total_calls": 0,
+        "total_credits_used": 0,
+        "total_elapsed_ms": 0,
+        "calls": []
+      },
+      "keyless_embed_credits": 0
+    },
+    {
+      "tool": "logo-embed",
+      "mode": "brand-search",
+      "command": "ctx-tools logo-embed --search str",
+      "receipt": {
+        "tool": "logo-embed",
+        "total_calls": 1,
+        "total_credits_used": 1,
+        "total_elapsed_ms": 530,
         "calls": [
           {
             "method": "GET",
@@ -42,7 +56,21 @@
             "elapsed_ms": 530,
             "request_id": "b752f31e-f849-456f-9266-c956446945e9",
             "note": "brand/search"
-          },
+          }
+        ]
+      },
+      "search_candidates_found": 10
+    },
+    {
+      "tool": "logo-embed",
+      "mode": "ticker-resolve",
+      "command": "ctx-tools logo-embed --ticker AAPL --exchange NASDAQ --resolve-ticker",
+      "receipt": {
+        "tool": "logo-embed",
+        "total_calls": 1,
+        "total_credits_used": 10,
+        "total_elapsed_ms": 227,
+        "calls": [
           {
             "method": "POST",
             "endpoint": "/brand/retrieve",
@@ -54,8 +82,6 @@
           }
         ]
       },
-      "keyless_embed_credits": 0,
-      "search_candidates_found": 10,
       "ticker_resolved_domain": "apple.com"
     },
     {

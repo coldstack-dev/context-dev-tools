@@ -37,7 +37,7 @@ ctx-tools balance   # Check your remaining balance (0 credits)
 
 ## Live-Verified Credit Scorecard (Suites 1-6: 30 Working Tools Today)
 
-Every single tool below was live-tested against `api.context.dev` on `2026-12-07`. Running **all 30 live tool demos end-to-end** cost **`102` credits total** (`100` synchronous request credits + `2` settled async batch credits; scheduled/baseline monitor runs bill separately at `1`-`2` credits per run asynchronously) - roughly **10.2% of the `1,000` free monthly signup credits**.
+Every single tool below was live-verified on `2026-12-07` against Context.dev (`api.context.dev` for keyed endpoints, `r.context.dev` / `s.context.dev` for keyless `quick-read`, and local `0`-credit URL generation for `logo-embed` plus live `/v1/brand/search` and `by_ticker` calls). Running **all 30 tool demos end-to-end** cost **`102` credits total** (`100` synchronous request credits + `2` settled async batch credits; scheduled/baseline monitor runs bill separately at `1`-`2` credits per run asynchronously) - roughly **10.2% of the `1,000` free monthly signup credits**.
 
 ### Suite 1: Dev & Engineering Power Tools ([Guide](suites/01-dev-engineering/README.md) · [Receipts](receipts/suite-01-receipts.json))
 

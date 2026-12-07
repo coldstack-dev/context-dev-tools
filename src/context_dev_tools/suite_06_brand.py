@@ -27,13 +27,24 @@ _TICKER_RE = re.compile(r"\A[A-Za-z0-9.]{1,15}\Z")
 _EXCHANGE_RE = re.compile(r"\A[A-Za-z0-9_-]{1,20}\Z")
 _CLIENT_ID_RE = re.compile(r"\A[A-Za-z0-9_-]{1,120}\Z")
 _COUNTRY_RE = re.compile(r"\A[a-zA-Z]{2}\Z")
-_CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+_CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r", "\n")
+
+
+def _check_output_paths(*pairs: tuple[str, str | Path | None]) -> None:
+    seen: dict[Path, str] = {}
+    for label, raw in pairs:
+        if raw is None:
+            continue
+        p = Path(raw).resolve()
+        if p.exists() and p.is_dir():
+            raise ContextDevError(f"{label} points to an existing directory, not a file: {raw}")
+        if p in seen:
+            raise ContextDevError(f"{seen[p]} and {label} must resolve to different file paths.")
+        seen[p] = label
 
 
 def _check_distinct_outputs(path_a: str | Path | None, path_b: str | Path | None, label_a: str, label_b: str) -> None:
-    if path_a is not None and path_b is not None:
-        if Path(path_a).resolve() == Path(path_b).resolve():
-            raise ContextDevError(f"{label_a} and {label_b} must resolve to different file paths.")
+    _check_output_paths((label_a, path_a), (label_b, path_b))
 
 
 def _safe_csv_cell(val: Any) -> Any:
@@ -65,6 +76,7 @@ def run_tx_clean(
     out_json: str | Path | None = None,
 ) -> dict[str, Any]:
     """Resolve a bank/card merchant descriptor via POST /v1/brand/retrieve (type: by_transaction)."""
+    _check_output_paths(("--out-json", out_json))
     clean_tx = _reject_newlines(descriptor, "descriptor")
     if len(clean_tx) < 3 or len(clean_tx) > 500:
         raise ContextDevError("descriptor must be between 3 and 500 characters.")
@@ -131,6 +143,17 @@ def run_logo_embed(
     resolve_ticker: bool = False,
 ) -> dict[str, Any]:
     """Generate Logo Link embeds (0 API credits) or run optional Brand autocomplete (1 cr) / ticker lookup (10 cr)."""
+    if theme not in {"light", "dark"}:
+        raise ContextDevError("theme must be 'light' or 'dark'.")
+    if logo_type not in {"icon", "wordmark"}:
+        raise ContextDevError("logo_type must be 'icon' or 'wordmark'.")
+    cid = _reject_newlines(public_client_id, "public_client_id")
+    if not _CLIENT_ID_RE.match(cid):
+        raise ContextDevError("public_client_id must contain only letters, digits, hyphens, or underscores (1-120 chars).")
+    ex = _reject_newlines(ticker_exchange, "ticker_exchange").upper()
+    if not _EXCHANGE_RE.match(ex):
+        raise ContextDevError(f"Invalid ticker_exchange: {ticker_exchange!r}")
+
     if search_query is not None:
         if domain or ticker or resolve_ticker:
             raise ContextDevError("Use --search by itself, without --domain, --ticker, or --resolve-ticker.")
@@ -153,14 +176,7 @@ def run_logo_embed(
         raise ContextDevError("Provide exactly one of --domain or --ticker (or use --search).")
     if resolve_ticker and not ticker:
         raise ContextDevError("--resolve-ticker requires --ticker.")
-    if theme not in {"light", "dark"}:
-        raise ContextDevError("theme must be 'light' or 'dark'.")
-    if logo_type not in {"icon", "wordmark"}:
-        raise ContextDevError("logo_type must be 'icon' or 'wordmark'.")
 
-    cid = _reject_newlines(public_client_id, "public_client_id")
-    if not _CLIENT_ID_RE.match(cid):
-        raise ContextDevError("public_client_id must contain only letters, digits, hyphens, or underscores (1-120 chars).")
     params: dict[str, str] = {"publicClientId": cid, "theme": theme, "type": logo_type}
     alt_label = ""
     ticker_brand: dict[str, Any] | None = None
@@ -173,11 +189,8 @@ def run_logo_embed(
         alt_label = d
     else:
         t = _reject_newlines(str(ticker), "ticker").upper()
-        ex = _reject_newlines(ticker_exchange, "ticker_exchange").upper()
         if not _TICKER_RE.match(t):
             raise ContextDevError(f"Invalid stock ticker: {ticker!r}")
-        if not _EXCHANGE_RE.match(ex):
-            raise ContextDevError(f"Invalid ticker_exchange: {ticker_exchange!r}")
         params["ticker"] = t
         params["ticker_exchange"] = ex
         alt_label = t
@@ -217,6 +230,7 @@ def run_product_track(
     out_json: str | Path | None = None,
 ) -> dict[str, Any]:
     """Extract structured e-commerce product details, price & variants via /v1/web/scrape (2 cr)."""
+    _check_output_paths(("--out-json", out_json))
     clean_url = validate_public_url(_reject_newlines(url, "url"))
     body: dict[str, Any] = {
         "url": clean_url,
@@ -349,8 +363,11 @@ def run_people_find(
 
 
 def _safe_css_val(val: Any) -> str:
-    cleaned = re.sub(r"[\r\n;{}]+", " ", str(val)).strip()
-    return cleaned
+    cleaned = str(val)
+    while "/*" in cleaned or "*/" in cleaned:
+        cleaned = cleaned.replace("/*", " ").replace("*/", " ")
+    cleaned = re.sub(r"[\r\n;{}]+", " ", cleaned)
+    return re.sub(r"\s+", " ", cleaned).strip()
 
 
 def _emit_tokens_css(domain: str, color_scheme: str, styleguide: dict[str, Any]) -> str:

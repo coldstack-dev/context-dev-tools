@@ -6,13 +6,14 @@ import http.server
 import io
 import json
 import os
+import shlex
 import tempfile
 import threading
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
-from context_dev_tools.cli import main as cli_main
+from context_dev_tools.cli import _build_parser, main as cli_main
 from context_dev_tools.client import ContextDevClient, ContextDevError
 from context_dev_tools.suite_05_local import (
     run_hospitality_radar,
@@ -34,6 +35,7 @@ class _MockSuite56API(http.server.BaseHTTPRequestHandler):
     request_count: int = 0
     last_post_path: str = ""
     last_post_body: dict = {}
+    fail_emails_429: bool = False
 
     def log_message(self, format: str, *args: object) -> None:  # noqa: A002
         return
@@ -186,6 +188,9 @@ class _MockSuite56API(http.server.BaseHTTPRequestHandler):
                 return
 
             if parser == "emails":
+                if _MockSuite56API.fail_emails_429:
+                    self._send(429, {"error": "rate_limited"}, credits=0)
+                    return
                 self._send(
                     200,
                     {"parsed": {"success": True, "data": {"emails": ["hello@example.com"]}}},
@@ -369,6 +374,7 @@ class TestSuites5And6(unittest.TestCase):
         _MockSuite56API.request_count = 0
         _MockSuite56API.last_post_path = ""
         _MockSuite56API.last_post_body = {}
+        _MockSuite56API.fail_emails_429 = False
 
     def _client(self) -> ContextDevClient:
         return ContextDevClient(
@@ -382,6 +388,8 @@ class TestSuites5And6(unittest.TestCase):
         c = self._client()
         for bad_url in (
             "https://www.google.evil.com/maps/place/foo",
+            "https://www.google.com/search?q=coffee",
+            "https://www.google.com/about",
             "https://maps.google.com/?cid=123\n",
             "https://example.com/maps",
         ):
@@ -454,9 +462,15 @@ class TestSuites5And6(unittest.TestCase):
                 yelp_url="https://www.yelp.com/biz/demo-cafe-sf",
                 tripadvisor_url="https://example.com/not-tripadvisor",
             )
-        # Bare /biz/ without slug must fail with 0 requests
-        with self.assertRaises(ContextDevError):
-            run_hospitality_radar(c, yelp_url="https://www.yelp.com/biz/")
+        # Bare /biz/ without slug, extra Yelp segments, and non-review Tripadvisor paths must fail with 0 requests
+        for bad_kwargs in (
+            {"yelp_url": "https://www.yelp.com/biz/"},
+            {"yelp_url": "https://www.yelp.com/biz/demo-cafe-sf/extra"},
+            {"tripadvisor_url": "https://www.tripadvisor.com/ShowUserReviews-g60713-d12345.html"},
+            {"tripadvisor_url": "https://www.tripadvisor.com/Search?q=hotels"},
+        ):
+            with self.assertRaises(ContextDevError):
+                run_hospitality_radar(c, **bad_kwargs)
         self.assertEqual(_MockSuite56API.request_count, 0)
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -507,9 +521,17 @@ class TestSuites5And6(unittest.TestCase):
                 pickup_date="2026-02-30",
                 return_date="2026-03-02",
             )
-        # Dates without pickup_code must fail with 0 requests
+        # Dates without pickup_code and fullwidth Unicode digits must fail with 0 requests
         with self.assertRaises(ContextDevError):
             run_rental_cars(c, brand="avis", keyword="Frankfurt", pickup_date="2026-12-20")
+        with self.assertRaises(ContextDevError):
+            run_rental_cars(
+                c,
+                brand="avis",
+                pickup_code="LAX",
+                pickup_date="\uff12\uff10\uff12\uff16-12-20",
+                return_date="2026-12-23",
+            )
         self.assertEqual(_MockSuite56API.request_count, 0)
 
         res = run_rental_cars(
@@ -553,10 +575,14 @@ class TestSuites5And6(unittest.TestCase):
             if orig_key is not None:
                 os.environ["CONTEXT_DEV_API_KEY"] = orig_key
 
-        # Reject bad public_client_id & conflicting flags with 0 requests
+        # Reject bad public_client_id, bad exchange even with --search, & conflicting flags with 0 requests
         c = self._client()
         with self.assertRaises(ContextDevError):
             run_logo_embed(None, domain="context.dev", public_client_id='bad"id')
+        with self.assertRaises(ContextDevError):
+            run_logo_embed(c, search_query="str", public_client_id='bad"id')
+        with self.assertRaises(ContextDevError):
+            run_logo_embed(c, search_query="str", ticker_exchange="BAD EXCH!")
         with self.assertRaises(ContextDevError):
             run_logo_embed(c, domain="context.dev", search_query="str")
         with self.assertRaises(ContextDevError):
@@ -628,6 +654,53 @@ class TestSuites5And6(unittest.TestCase):
             self.assertIn("--font-body-size: 16px;", css)
             self.assertIn("--space-lg: 24px;", css)
             self.assertNotIn("body{color:red}", css)
+
+    def test_regression_fixes_audit_round1(self) -> None:
+        from context_dev_tools.suite_05_local import _safe_csv_cell as csv5
+        from context_dev_tools.suite_06_brand import _safe_css_val, _safe_csv_cell as csv6
+
+        # Leading LF formula injection neutralized in both CSV helpers
+        self.assertTrue(csv5("\n=1+1").startswith("'"))
+        self.assertTrue(csv6("\n+cmd").startswith("'"))
+
+        # CSS comment delimiters stripped even when nested
+        cleaned = _safe_css_val("/* comment */ //*/* #fff")
+        self.assertNotIn("/*", cleaned)
+        self.assertNotIn("*/", cleaned)
+
+        # local-leads failed enrichment (429) must NOT report websites_enriched=1
+        _MockSuite56API.fail_emails_429 = True
+        c = self._client()
+        res = run_local_leads(c, query="coffee in San Francisco", enrich_contacts=1)
+        self.assertEqual(res["websites_attempted"], 1)
+        self.assertEqual(res["websites_enriched"], 0)
+        self.assertEqual(res["enrichment_failures"], 1)
+        self.assertTrue(res["businesses"][0]["enrichment_errors"])
+
+        # CLI upfront collision check (--receipt == --out-json) & directory output check return exit 2
+        with tempfile.TemporaryDirectory() as tmp:
+            same = str(Path(tmp) / "dup.json")
+            err_buf = io.StringIO()
+            with redirect_stderr(err_buf):
+                rc1 = cli_main(["--receipt", same, "maps-reviews", "--url", "https://maps.google.com/?cid=1", "--out-json", same])
+            self.assertEqual(rc1, 2)
+            self.assertIn("different file paths", err_buf.getvalue())
+
+            err_buf2 = io.StringIO()
+            with redirect_stderr(err_buf2):
+                rc2 = cli_main(["maps-reviews", "--url", "https://maps.google.com/?cid=1", "--out-json", tmp])
+            self.assertEqual(rc2, 2)
+            self.assertIn("existing directory", err_buf2.getvalue())
+
+        # Every command in committed Suite 5 & Suite 6 receipts parses cleanly in CLI parser
+        parser = _build_parser()
+        repo_root = Path(__file__).resolve().parent.parent
+        for rec_name in ("suite-05-receipts.json", "suite-06-receipts.json"):
+            data = json.loads((repo_root / "receipts" / rec_name).read_text(encoding="utf-8"))
+            for run in data["runs"]:
+                tokens = shlex.split(run["command"])
+                self.assertEqual(tokens[0], "ctx-tools")
+                parser.parse_args(tokens[1:])
 
 
 if __name__ == "__main__":

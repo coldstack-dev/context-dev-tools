@@ -371,11 +371,35 @@ def _needs_key(args: argparse.Namespace) -> bool:
     return True
 
 
+def _validate_cli_output_paths(args: argparse.Namespace) -> None:
+    output_attrs = (
+        ("receipt", "--receipt"),
+        ("out", "--out"),
+        ("out_md", "--out-md"),
+        ("out_json", "--out-json"),
+        ("out_csv", "--out-csv"),
+        ("out_css", "--out-css"),
+        ("state_file", "--state-file"),
+    )
+    seen: dict[Path, str] = {}
+    for attr, flag in output_attrs:
+        val = getattr(args, attr, None)
+        if not val:
+            continue
+        resolved = Path(val).resolve()
+        if resolved.exists() and resolved.is_dir():
+            raise ContextDevError(f"{flag} points to an existing directory, not a file: {val}")
+        if resolved in seen:
+            raise ContextDevError(f"{seen[resolved]} and {flag} must resolve to different file paths.")
+        seen[resolved] = flag
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = _build_parser()
     args = parser.parse_args(argv)
 
     try:
+        _validate_cli_output_paths(args)
         credential = resolve_api_key(args.key_file, required=_needs_key(args))
         client = ContextDevClient(
             api_key=credential,
@@ -748,7 +772,7 @@ def main(argv: list[str] | None = None) -> int:
 
         print(json.dumps(result, indent=2, ensure_ascii=False))
         return exit_code
-    except ContextDevError as exc:
+    except (ContextDevError, OSError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
 

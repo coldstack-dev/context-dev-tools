@@ -22,8 +22,8 @@ from typing import Any
 from .client import ContextDevClient, ContextDevError, atomic_write_text, validate_public_url
 
 ALLOWED_GMAPS_SORTS = {"newest", "oldest", "relevant", "highest", "lowest"}
-_CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
-_ISO_DATE_RE = re.compile(r"\A(\d{4})-(\d{2})-(\d{2})\Z")
+_CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r", "\n")
+_ISO_DATE_RE = re.compile(r"\A([0-9]{4})-([0-9]{2})-([0-9]{2})\Z")
 _BRANCH_CODE_RE = re.compile(r"\A[A-Za-z0-9]{2,12}\Z")
 _GMAPS_HOST_RE = re.compile(
     r"\A(?:(?:www|maps|search)\.)?google\.(?:com|co\.[a-z]{2}|com\.[a-z]{2}|[a-z]{2})\Z"
@@ -31,12 +31,26 @@ _GMAPS_HOST_RE = re.compile(
 _TRIPADVISOR_HOST_RE = re.compile(
     r"\A(?:[a-z0-9-]+\.)?tripadvisor\.(?:com|co\.[a-z]{2}|com\.[a-z]{2}|[a-z]{2,3})\Z"
 )
+_TRIPADVISOR_REVIEW_PATH_RE = re.compile(
+    r"\A/(?:Hotel|Restaurant|Attraction)_Review-g[0-9]+-d[0-9]+(?:-[^/]+)?\.html\Z"
+)
+
+
+def _check_output_paths(*pairs: tuple[str, str | Path | None]) -> None:
+    seen: dict[Path, str] = {}
+    for label, raw in pairs:
+        if raw is None:
+            continue
+        p = Path(raw).resolve()
+        if p.exists() and p.is_dir():
+            raise ContextDevError(f"{label} points to an existing directory, not a file: {raw}")
+        if p in seen:
+            raise ContextDevError(f"{seen[p]} and {label} must resolve to different file paths.")
+        seen[p] = label
 
 
 def _check_distinct_outputs(path_a: str | Path | None, path_b: str | Path | None, label_a: str, label_b: str) -> None:
-    if path_a is not None and path_b is not None:
-        if Path(path_a).resolve() == Path(path_b).resolve():
-            raise ContextDevError(f"{label_a} and {label_b} must resolve to different file paths.")
+    _check_output_paths((label_a, path_a), (label_b, path_b))
 
 
 def _safe_csv_cell(val: Any) -> Any:
@@ -71,8 +85,20 @@ def _require_parsed(resp: dict[str, Any], parser_name: str) -> dict[str, Any]:
     return data
 
 
-def _is_google_maps_host(host: str) -> bool:
-    return bool(_GMAPS_HOST_RE.match(host))
+def _is_google_maps_reviews_url(url: str) -> bool:
+    parts = urllib.parse.urlsplit(url)
+    host = (parts.hostname or "").lower()
+    if not _GMAPS_HOST_RE.match(host):
+        return False
+    path = parts.path or "/"
+    qs = urllib.parse.parse_qs(parts.query)
+    if host.startswith("search."):
+        return path == "/local/reviews" and bool(qs.get("placeid") and qs["placeid"][0].strip())
+    if path.startswith("/maps/place/") or path.startswith("/maps/search/"):
+        return len(path.rstrip("/").split("/")) >= 4
+    if host.startswith("maps.") or path.startswith("/maps"):
+        return bool(qs.get("cid") and qs["cid"][0].strip())
+    return False
 
 
 def run_maps_reviews(
@@ -88,9 +114,11 @@ def run_maps_reviews(
     """Pull up to 1,000 Google Maps reviews for a place URL or CID (1 credit)."""
     _check_distinct_outputs(out_md, out_json, "--out-md", "--out-json")
     clean_url = validate_public_url(_reject_newlines(url, "url"))
-    host = (urllib.parse.urlsplit(clean_url).hostname or "").lower()
-    if not _is_google_maps_host(host):
-        raise ContextDevError(f"Expected a Google Maps URL, got host: {host!r}")
+    if not _is_google_maps_reviews_url(clean_url):
+        raise ContextDevError(
+            "Expected a Google Maps place (/maps/place/...), search (/maps/search/...), "
+            f"CID (?cid=...), or local reviews (/local/reviews?placeid=...) URL, got: {url!r}"
+        )
     if sort not in ALLOWED_GMAPS_SORTS:
         raise ContextDevError(f"Invalid sort {sort!r}; expected one of: {', '.join(sorted(ALLOWED_GMAPS_SORTS))}")
     if limit < 1 or limit > 1000:
@@ -210,12 +238,15 @@ def run_local_leads(
                 "cid": item.get("cid") or "",
                 "emails": [],
                 "extra_phones": [],
+                "enrichment_errors": [],
             }
         )
 
+    attempted = 0
     enriched = 0
+    enrichment_failures = 0
     for biz in businesses:
-        if enriched >= enrich_contacts:
+        if attempted >= enrich_contacts:
             break
         site = str(biz.get("website") or "").strip()
         if not site:
@@ -224,7 +255,8 @@ def run_local_leads(
             clean_site = validate_public_url(site)
         except ContextDevError:
             continue
-        enriched += 1
+        attempted += 1
+        site_succeeded = False
         try:
             em_resp = client.request_json(
                 "POST",
@@ -239,8 +271,15 @@ def run_local_leads(
             em_parsed = em_resp.get("parsed") or {}
             if em_parsed.get("success") and isinstance(em_parsed.get("data"), dict):
                 biz["emails"] = em_parsed["data"].get("emails") or []
-        except ContextDevError:
-            pass
+                site_succeeded = True
+            else:
+                enrichment_failures += 1
+                biz["enrichment_errors"].append(
+                    f"emails: {em_parsed.get('error_code') or 'PARSE_ERROR'}"
+                )
+        except ContextDevError as exc:
+            enrichment_failures += 1
+            biz["enrichment_errors"].append(f"emails: {exc}")
         if include_phones:
             try:
                 ph_resp = client.request_json(
@@ -256,8 +295,17 @@ def run_local_leads(
                 ph_parsed = ph_resp.get("parsed") or {}
                 if ph_parsed.get("success") and isinstance(ph_parsed.get("data"), dict):
                     biz["extra_phones"] = ph_parsed["data"].get("phone_numbers") or ph_parsed["data"].get("phones") or []
-            except ContextDevError:
-                pass
+                    site_succeeded = True
+                else:
+                    enrichment_failures += 1
+                    biz["enrichment_errors"].append(
+                        f"phone-numbers: {ph_parsed.get('error_code') or 'PARSE_ERROR'}"
+                    )
+            except ContextDevError as exc:
+                enrichment_failures += 1
+                biz["enrichment_errors"].append(f"phone-numbers: {exc}")
+        if site_succeeded:
+            enriched += 1
 
     if out_csv is not None:
         buf = io.StringIO()
@@ -284,7 +332,9 @@ def run_local_leads(
         "query": clean_q,
         "source_url": maps_url,
         "businesses_found": len(businesses),
+        "websites_attempted": attempted,
         "websites_enriched": enriched,
+        "enrichment_failures": enrichment_failures,
         "credits_used": client.ledger.total_credits,
         "businesses": businesses,
     }
@@ -314,14 +364,17 @@ def run_hospitality_radar(
         yp = urllib.parse.urlsplit(clean_yelp)
         yh = (yp.hostname or "").lower()
         biz_parts = [p for p in yp.path.split("/") if p]
-        if yh not in {"yelp.com", "www.yelp.com", "m.yelp.com"} or len(biz_parts) < 2 or biz_parts[0] != "biz":
+        if yh not in {"yelp.com", "www.yelp.com", "m.yelp.com"} or len(biz_parts) != 2 or biz_parts[0] != "biz":
             raise ContextDevError(f"Expected a yelp.com/biz/<slug> URL, got: {yelp_url!r}")
     if tripadvisor_url:
         clean_ta = validate_public_url(_reject_newlines(tripadvisor_url, "tripadvisor_url"))
         tp = urllib.parse.urlsplit(clean_ta)
         th = (tp.hostname or "").lower()
-        if not _TRIPADVISOR_HOST_RE.match(th) or not tp.path.strip("/"):
-            raise ContextDevError(f"Expected a tripadvisor review URL, got: {tripadvisor_url!r}")
+        if not _TRIPADVISOR_HOST_RE.match(th) or not _TRIPADVISOR_REVIEW_PATH_RE.match(tp.path):
+            raise ContextDevError(
+                "Expected a Tripadvisor Hotel_Review/Restaurant_Review/Attraction_Review URL, "
+                f"got: {tripadvisor_url!r}"
+            )
 
     sources: list[dict[str, Any]] = []
     if clean_yelp:
@@ -508,6 +561,7 @@ def run_rental_cars(
     out_json: str | Path | None = None,
 ) -> dict[str, Any]:
     """Search Avis/Budget branch codes (1 cr) and/or live vehicle availability & rates (1 cr)."""
+    _check_output_paths(("--out-json", out_json))
     b = _reject_newlines(brand, "brand").lower()
     if b not in {"avis", "budget"}:
         raise ContextDevError("brand must be 'avis' or 'budget'.")
