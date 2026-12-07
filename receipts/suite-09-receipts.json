@@ -1,0 +1,158 @@
+{
+  "verified_at": "2026-12-07",
+  "suite": "09-coding-agents-mcp",
+  "runs": [
+    {
+      "tool": "mcp-config",
+      "command": "ctx-tools mcp-config --client all --verify-keyless",
+      "receipt": {
+        "tool": "mcp-config",
+        "total_calls": 1,
+        "total_credits_used": 0,
+        "total_elapsed_ms": 196,
+        "calls": [
+          {
+            "method": "POST",
+            "endpoint": "/web/scrape",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 196,
+            "request_id": "d7efe8e5-f56a-4aa2-b67e-877c0749fca0",
+            "note": "keyless /web/scrape verify (0 cr)"
+          }
+        ]
+      },
+      "clients_generated": [
+        "claude-code",
+        "codex",
+        "cursor",
+        "vscode",
+        "windsurf"
+      ],
+      "keyless_verification": {
+        "url": "https://docs.context.dev/quickstart",
+        "success": true,
+        "markdown_chars": 13557,
+        "credits_used": 0
+      }
+    },
+    {
+      "tool": "highlights-save",
+      "command": "ctx-tools highlights-save --url https://docs.context.dev/account/credits --query 'How many free monthly credits does the Free plan include and how are failed requests billed?' --max-chars 1500",
+      "receipt": {
+        "tool": "highlights-save",
+        "total_calls": 1,
+        "total_credits_used": 2,
+        "total_elapsed_ms": 264,
+        "calls": [
+          {
+            "method": "POST",
+            "endpoint": "/web/scrape",
+            "status": 200,
+            "credits_used": 2,
+            "elapsed_ms": 264,
+            "request_id": "8389be5f-5ce6-48a2-bd6c-e98f252af936",
+            "note": "highlights token-saver"
+          }
+        ]
+      },
+      "passages_count": 1,
+      "highlights_chars": 1228,
+      "full_markdown_chars": 10296,
+      "estimated_char_savings_pct": 88.1
+    },
+    {
+      "tool": "profile-reader",
+      "mode": "list",
+      "command": "ctx-tools profile-reader list",
+      "receipt": {
+        "tool": "profile-reader",
+        "total_calls": 1,
+        "total_credits_used": 0,
+        "total_elapsed_ms": 260,
+        "calls": [
+          {
+            "method": "GET",
+            "endpoint": "/org/browser/profiles",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 260,
+            "request_id": "2739afb2-bf73-4aae-9ac1-92eb3420b801",
+            "note": "list browser profiles (0 cr)"
+          }
+        ]
+      },
+      "profiles_count": 0
+    },
+    {
+      "tool": "profile-reader",
+      "mode": "scrape-dry-run",
+      "command": "ctx-tools profile-reader scrape --url https://docs.context.dev/quickstart --profile-id prof_demo1234 --dry-run",
+      "receipt": {
+        "tool": "profile-reader",
+        "total_calls": 0,
+        "total_credits_used": 0,
+        "total_elapsed_ms": 0,
+        "calls": []
+      },
+      "dry_run": true
+    },
+    {
+      "tool": "kb-sync",
+      "command": "ctx-tools kb-sync --url https://docs.context.dev/quickstart --out-dir ./kb --max-new-pages 1",
+      "receipt": {
+        "tool": "kb-sync",
+        "total_calls": 2,
+        "total_credits_used": 2,
+        "total_elapsed_ms": 580,
+        "calls": [
+          {
+            "method": "GET",
+            "endpoint": "/web/urls",
+            "status": 200,
+            "credits_used": 1,
+            "elapsed_ms": 288,
+            "request_id": "799901d5-25a7-4849-aa45-7ca6d999a908",
+            "note": "kb-sync map urls"
+          },
+          {
+            "method": "POST",
+            "endpoint": "/web/scrape",
+            "status": 200,
+            "credits_used": 1,
+            "elapsed_ms": 292,
+            "request_id": "199fa2f1-ef74-401d-990b-798c1c09a929",
+            "note": "kb-sync scrape"
+          }
+        ]
+      },
+      "urls_discovered": 220,
+      "pages_synced": 1,
+      "pages_failed": 0
+    },
+    {
+      "tool": "fallback-read",
+      "command": "ctx-tools fallback-read --url https://docs.context.dev/quickstart --out-md ./out/quickstart.md",
+      "receipt": {
+        "tool": "fallback-read",
+        "total_calls": 1,
+        "total_credits_used": 0,
+        "total_elapsed_ms": 174,
+        "calls": [
+          {
+            "method": "GET",
+            "endpoint": "r.context.dev",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 174,
+            "request_id": "2b061fed-6f8f-446d-a560-d80790d27734",
+            "note": "keyless"
+          }
+        ]
+      },
+      "rung_succeeded": "r.context.dev-keyless",
+      "chars": 13963
+    }
+  ],
+  "total_credits_used": 4
+}

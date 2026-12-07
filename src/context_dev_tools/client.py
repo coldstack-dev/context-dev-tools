@@ -379,6 +379,10 @@ class ContextDevClient:
         self.ledger = ReceiptLedger(tool=tool_name)
         self._last_request_monotonic: float | None = None
 
+    @property
+    def has_api_key(self) -> bool:
+        return bool(self._api_key)
+
     def _pace(self) -> None:
         if self.delay_seconds <= 0 or self._last_request_monotonic is None:
             return
