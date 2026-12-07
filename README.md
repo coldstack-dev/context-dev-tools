@@ -35,9 +35,9 @@ ctx-tools balance   # Check your remaining balance (0 credits)
 
 ---
 
-## Live-Verified Credit Scorecard (Suites 1-6: 30 Working Tools Today)
+## Live-Verified Credit Scorecard (Suites 1-8: 40 Working Tools Today)
 
-Every single tool below was live-verified on `2026-12-07` against Context.dev (`api.context.dev` for keyed endpoints, `r.context.dev` / `s.context.dev` for keyless `quick-read`, and local `0`-credit URL generation for `logo-embed` plus live `/v1/brand/search` and `by_ticker` calls). Running **all 30 tool demos end-to-end** cost **`102` credits total** (`100` synchronous request credits + `2` settled async batch credits; scheduled/baseline monitor runs bill separately at `1`-`2` credits per run asynchronously) - roughly **10.2% of the `1,000` free monthly signup credits**.
+Every single tool below was live-verified on `2026-12-07` against Context.dev (`api.context.dev` for keyed endpoints, `r.context.dev` / `s.context.dev` for keyless `quick-read`, and local `0`-credit previews for `logo-embed` and `policy-guard --dry-run` alongside live API calls). Running **all 40 tool demos end-to-end** cost **`136` credits total** (`134` synchronous request credits + `2` settled async batch credits; scheduled/baseline monitor runs bill separately at `1`-`2` credits per run asynchronously) - roughly **13.6% of the `1,000` free monthly signup credits**.
 
 ### Suite 1: Dev & Engineering Power Tools ([Guide](suites/01-dev-engineering/README.md) · [Receipts](receipts/suite-01-receipts.json))
 
@@ -99,6 +99,26 @@ Every single tool below was live-verified on `2026-12-07` against Context.dev (`
 | 29 | `ctx-tools people-find` | Search professionals by role, country & experience (`0` cr on empty page) | **`10` cr** | `10` matched profiles (aggregate count only in receipt) in `540 ms` |
 | 30 | `ctx-tools styleguide-kit` | Extract website colors, typography & spacing via `/v1/web/styleguide` -> `tokens.css` | **`10` cr** | `25`-line `tokens.css` extracted from `stripe.com` in `144 ms` |
 
+### Suite 7: Designers, Frontend & Visual QA ([Guide](suites/07-design-frontend/README.md) · [Receipts](receipts/suite-07-receipts.json))
+
+| # | Command | What It Does | Live Measured Cost | Verified Output |
+|---:|---|---|---:|---|
+| 31 | `ctx-tools theme-diff` | Compare light vs. dark mode `/v1/web/styleguide` color tokens side-by-side | **`20` cr** | `github.com` light vs. dark diff (`3` tokens) in `11.64 s` |
+| 32 | `ctx-tools brand-kit` | Generate client brand brief & HTML-escaped email header via Brand `by_domain` | **`0` cr** *(context.dev; `10` cr std)* | Resolved Context (`4` colors, `2` logos) in `111 ms` |
+| 33 | `ctx-tools ui-snap` | Capture viewport, full-page, or element PNG/JPEG/WebP screenshots (+ optional actions) | **`1` cr** | `231,881`-byte valid PNG screenshot in `3.52 s` |
+| 34 | `ctx-tools asset-audit` | Audit page image inventory, `alt`-text coverage, dimensions & classifications | **`1` cr** | `154` images audited (`126` missing alt) in `4.42 s` |
+| 35 | `ctx-tools link-audit` | Categorize internal vs. external links & unlabeled anchors via `links` parser | **`1` cr** | `93` links (`85` internal, `8` external, `9` unlabeled) in `358 ms` |
+
+### Suite 8: Researchers, Analysts & Privacy ([Guide](suites/08-research-privacy/README.md) · [Receipts](receipts/suite-08-receipts.json))
+
+| # | Command | What It Does | Live Measured Cost | Verified Output |
+|---:|---|---|---:|---|
+| 36 | `ctx-tools scholar-brief` | Search arXiv & Europe PMC full-text papers with direct PDF/HTML links | **`1` cr** | `10` matching papers (`has_more: true`) in `725 ms` |
+| 37 | `ctx-tools entity-news` | Track company news by domain, ticker, name, or ISIN with `story_id` dedupe | **`1` cr** | `10` unique `stripe.com` news articles in `234 ms` |
+| 38 | `ctx-tools page-extract` | Extract page facts into a strict JSON Schema via `formats.json` | **`5` cr** | Extracted `{service_name, free_monthly_credits: 1000}` in `1.20 s` |
+| 39 | `ctx-tools framework-distill` | Search & distill clean public articles via Highlights (hard anti-piracy blocklist) | **`3` cr** | `9` candidates, `1` page distilled (`0` blocked) in `1.41 s` |
+| 40 | `ctx-tools policy-guard` | Domain allowlist/blocklist + `--zdr` scrape runner & Access Policy builder | **`0` cr** *(dry-run)* · **`1` cr** *(scrape)* | `0` cr policy preview + `13,557`-char allowlisted scrape in `247 ms` |
+
 > **Global Flags (Pass Before Subcommand):** Place `--delay`, `--key-file`, or `--receipt` **before** the subcommand, e.g.:
 > ```bash
 > ctx-tools --delay 0.5 --receipt ./my-receipt.json g2-pain --slug notion
@@ -117,10 +137,10 @@ Every single tool below was live-verified on `2026-12-07` against Context.dev (`
 | **Suite 4** | Indie Founder & GTM Launch Kit (`g2-pain`, `app-gaps`, `competitor-matrix`, `email-onboard`, `answers-dossier`) | **LIVE TODAY** |
 | **Suite 5** | Local Business & Hospitality (`maps-reviews`, `local-leads`, `hospitality-radar`, `yelp-rank`, `rental-cars`) | **LIVE TODAY** |
 | **Suite 6** | Merchant, Commerce & Brand-Tech (`tx-clean`, `logo-embed`, `product-track`, `people-find`, `styleguide-kit`) | **LIVE TODAY** |
-| **Suite 7** | Designers & Visual QA (light-vs-dark styleguide diff, client brand kit, interactive browser-action screenshots, visual asset audit) | Planned |
-| **Suite 8** | Researchers, Analysts & Privacy (Scholar + numbered PDF citations, entity news briefings, public-web book distiller, scanned archive OCR, ZDR + Access Policies) | Planned |
-| **Suite 9** | Coding Agents & MCP (keyless MCP setup, Highlights token-saver, authenticated Browser Profiles, local Markdown sync, fallback ladder) | Planned |
-| **Suite 10** | Solo Creators & Newsletter Writers (weekly newsletter research engine, podcast guest prep, audience question bank, sponsor cards, tutorial fact-checker) | Planned |
+| **Suite 7** | Designers, Frontend & Visual QA (`theme-diff`, `brand-kit`, `ui-snap`, `asset-audit`, `link-audit`) | **LIVE TODAY** |
+| **Suite 8** | Researchers, Analysts & Privacy (`scholar-brief`, `entity-news`, `page-extract`, `framework-distill`, `policy-guard`) | **LIVE TODAY** |
+| **Suite 9** | Coding Agents & MCP (keyless MCP setup, Highlights token-saver, authenticated Browser Profiles, local Markdown sync, fallback ladder) | Shipping next |
+| **Suite 10** | Solo Creators & Newsletter Writers (weekly newsletter research engine, podcast guest prep, audience question bank, sponsor cards, tutorial fact-checker) | Shipping next |
 
 ---
 

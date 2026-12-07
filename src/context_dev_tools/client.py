@@ -169,6 +169,23 @@ def validate_output_paths(*pairs: tuple[str, str | Path | None]) -> None:
         resolved_items.append((label, p))
 
 
+def atomic_write_bytes(dest: str | Path, payload: bytes) -> None:
+    """Atomically write raw bytes to dest via temp file + os.replace."""
+    target = Path(dest)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=".ctx-tmp-", dir=str(target.parent))
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(payload)
+        os.replace(tmp_name, target)
+    except Exception:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+
 def atomic_write_text(dest: str | Path, text: str) -> None:
     """Atomically write UTF-8 text to dest via temp file + os.replace."""
     target = Path(dest)
