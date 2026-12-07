@@ -33,10 +33,33 @@ _POLICY_DOMAIN_RE = re.compile(
     r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+)\Z"
 )
 _ISO_DATE_RE = re.compile(r"\A([0-9]{4})-([0-9]{2})-([0-9]{2})\Z")
-_TICKER_RE = re.compile(r"\A[A-Za-z0-9.-]{1,20}\Z")
+_TICKER_RE = re.compile(r"\A(?=[A-Za-z0-9.-]{1,20}\Z)[A-Za-z0-9][A-Za-z0-9.-]*\Z")
 _EXCHANGE_RE = re.compile(r"\A[A-Za-z0-9_-]{1,20}\Z")
 _ISIN_RE = re.compile(r"\A[A-Z]{2}[A-Z0-9]{9}[0-9]\Z")
 _POLICY_ID_RE = re.compile(r"\Apol_[A-Za-z0-9_-]{4,80}\Z")
+
+
+def _valid_isin(code: str) -> bool:
+    if not _ISIN_RE.match(code):
+        return False
+    digits_str = "".join(str(ord(ch) - 55) if ch.isalpha() else ch for ch in code)
+    total = 0
+    for idx, ch in enumerate(reversed(digits_str)):
+        d = int(ch)
+        if idx % 2 == 1:
+            d *= 2
+            if d > 9:
+                d -= 9
+        total += d
+    return total % 10 == 0
+
+
+def _validate_policy_domain(dom: str, field_name: str) -> str:
+    clean = _reject_newlines(dom, field_name).lower()
+    bare = clean[2:] if clean.startswith("*.") else clean
+    if not _POLICY_DOMAIN_RE.match(clean) or len(bare) > 253:
+        raise ContextDevError(f"Invalid {field_name}: {dom!r}")
+    return clean
 
 PIRACY_BLOCKLIST_DOMAINS = frozenset(
     {
@@ -224,8 +247,8 @@ def run_entity_news(
         label = n
     else:
         code = _reject_newlines(str(isin), "isin").upper()
-        if not _ISIN_RE.match(code):
-            raise ContextDevError(f"Invalid ISIN (expected 2 letters + 9 alnum + 1 check digit): {isin!r}")
+        if not _valid_isin(code):
+            raise ContextDevError(f"Invalid ISIN (failed ISO 6166 format or check digit): {isin!r}")
         entity = {"type": "isin", "isin": code}
         label = code
 
@@ -284,6 +307,30 @@ def run_entity_news(
     return result
 
 
+def _validate_json_schema(schema: Any) -> dict[str, Any]:
+    if not isinstance(schema, dict) or schema.get("type") != "object":
+        raise ContextDevError("JSON schema must be a top-level object with '\"type\": \"object\"'.")
+    if "properties" in schema:
+        props = schema["properties"]
+        if not isinstance(props, dict) or any(not isinstance(v, dict) for v in props.values()):
+            raise ContextDevError("JSON schema 'properties' must be an object mapping field names to schema objects.")
+    if "required" in schema:
+        req = schema["required"]
+        if not isinstance(req, list) or any(not isinstance(k, str) or not k for k in req):
+            raise ContextDevError("JSON schema 'required' must be an array of non-empty field-name strings.")
+    if "additionalProperties" in schema:
+        ap = schema["additionalProperties"]
+        if not isinstance(ap, (bool, dict)):
+            raise ContextDevError("JSON schema 'additionalProperties' must be a boolean or schema object.")
+    try:
+        encoded_schema = json.dumps(schema, separators=(",", ":"), allow_nan=False)
+    except (TypeError, ValueError) as exc:
+        raise ContextDevError(f"JSON schema is not valid strict JSON: {exc}") from exc
+    if len(encoded_schema.encode("utf-8")) > 50_000:
+        raise ContextDevError("Serialized JSON schema must be <= 50 KB.")
+    return schema
+
+
 def run_page_extract(
     client: ContextDevClient,
     *,
@@ -296,11 +343,7 @@ def run_page_extract(
     """Extract structured facts from any webpage into a JSON Schema via /v1/web/scrape formats.json (5 cr)."""
     validate_output_paths(("--out-json", out_json))
     clean_url = validate_public_url(_reject_newlines(url, "url"))
-    if not isinstance(schema, dict) or schema.get("type") != "object":
-        raise ContextDevError("JSON schema must be a top-level object with '\"type\": \"object\"'.")
-    encoded_schema = json.dumps(schema, separators=(",", ":"))
-    if len(encoded_schema.encode("utf-8")) > 50_000:
-        raise ContextDevError("Serialized JSON schema must be <= 50 KB.")
+    _validate_json_schema(schema)
 
     json_params: dict[str, Any] = {"schema": schema}
     if instructions is not None:
@@ -366,10 +409,7 @@ def run_framework_distill(
 
     blocked_rules = set(PIRACY_BLOCKLIST_DOMAINS)
     for dom in extra_block_domains or []:
-        d = _reject_newlines(dom, "block_domain").lower()
-        if not _POLICY_DOMAIN_RE.match(d):
-            raise ContextDevError(f"Invalid block_domain: {dom!r}")
-        blocked_rules.add(d)
+        blocked_rules.add(_validate_policy_domain(dom, "block_domain"))
 
     s_resp = client.request_json(
         "POST",
@@ -410,6 +450,26 @@ def run_framework_distill(
                 },
                 note="scrape highlights distill",
             )
+            final_url = ""
+            if isinstance(h_resp, dict):
+                final_url = str(
+                    h_resp.get("url")
+                    or (h_resp.get("metadata") or {}).get("url")
+                    or cand["url"]
+                )
+            final_host = (urllib.parse.urlsplit(final_url).hostname or "").lower()
+            if final_host and any(_host_matches_rule(final_host, rule) for rule in blocked_rules):
+                blocked_urls.append(final_url)
+                pages_failed += 1
+                distilled.append(
+                    {
+                        "title": cand["title"],
+                        "url": cand["url"],
+                        "passages": [],
+                        "error": f"Blocked redirect destination host: {final_host}",
+                    }
+                )
+                continue
             hwrap = h_resp.get("highlights") if isinstance(h_resp, dict) else None
             if isinstance(hwrap, dict) and hwrap.get("success"):
                 passages = [str(p) for p in (hwrap.get("data") or []) if isinstance(p, str)]
@@ -441,7 +501,7 @@ def run_framework_distill(
             f"# Public-Web Distillation: {clean_topic}",
             "",
             f"- **Question:** {clean_q}",
-            f"- **Pages distilled:** {len(distilled)} | **Piracy/blocked URLs skipped:** {len(blocked_urls)} | **Credits used:** `{client.ledger.total_credits}`",
+            f"- **Pages distilled:** {pages_succeeded} / {len(distilled)} attempted ({pages_failed} failed) | **Piracy/blocked URLs skipped:** {len(blocked_urls)} | **Credits used:** `{client.ledger.total_credits}`",
             "",
         ]
         for s in distilled:
@@ -477,19 +537,8 @@ def run_policy_guard(
     if applies_to not in {"request", "api_keys", "organization"}:
         raise ContextDevError("applies_to must be 'request', 'api_keys', or 'organization'.")
 
-    norm_allow: list[str] = []
-    for d in allow_domains or []:
-        c = _reject_newlines(d, "allow_domain").lower()
-        if not _POLICY_DOMAIN_RE.match(c):
-            raise ContextDevError(f"Invalid allow_domain: {d!r}")
-        norm_allow.append(c)
-
-    norm_block: list[str] = []
-    for d in block_domains or []:
-        c = _reject_newlines(d, "block_domain").lower()
-        if not _POLICY_DOMAIN_RE.match(c):
-            raise ContextDevError(f"Invalid block_domain: {d!r}")
-        norm_block.append(c)
+    norm_allow: list[str] = [_validate_policy_domain(d, "allow_domain") for d in (allow_domains or [])]
+    norm_block: list[str] = [_validate_policy_domain(d, "block_domain") for d in (block_domains or [])]
 
     norm_pids: list[str] = []
     for pid in policy_ids or []:
@@ -515,6 +564,9 @@ def run_policy_guard(
             raise ContextDevError("API client required for live create-policy.")
         resp = client.request_json("POST", "/access-policies", json_body=payload, note="create access policy")
         return {"dry_run": False, "policy": resp, "credits_used": client.ledger.total_credits}
+
+    if name is not None or applies_to != "request":
+        raise ContextDevError("--name and --applies-to are only supported with action 'create-policy'.")
 
     if action == "list-policies":
         if url or out_md or norm_allow or norm_block or norm_pids or zdr or dry_run:

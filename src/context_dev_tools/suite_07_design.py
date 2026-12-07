@@ -41,9 +41,12 @@ ALLOWED_IMAGE_ENRICH = {"dimensions", "classification", "file"}
 
 def _safe_csv_cell(val: Any) -> Any:
     if isinstance(val, str):
-        stripped = val.lstrip(" ")
-        if stripped and stripped[0] in _CSV_FORMULA_PREFIXES:
-            return "'" + val
+        had_leading_ctrl = bool(val) and val[0] in ("\t", "\r", "\n")
+        flat = val.replace("\r", " ").replace("\n", " ")
+        stripped = flat.lstrip(" ")
+        if had_leading_ctrl or (stripped and stripped[0] in _CSV_FORMULA_PREFIXES):
+            return "'" + flat
+        return flat
     return val
 
 
@@ -194,16 +197,25 @@ def run_brand_kit(
         for c in (brand.get("colors") or [])
         if isinstance(c, dict) and isinstance(c.get("hex"), str) and _HEX_COLOR_RE.match(c["hex"].strip())
     ]
-    logos = [
-        {"url": str(l.get("url")), "type": l.get("type"), "mode": l.get("mode")}
-        for l in (brand.get("logos") or [])
-        if isinstance(l, dict) and isinstance(l.get("url"), str) and l["url"].startswith(("https://", "http://"))
-    ]
-    socials = [
-        {"type": s.get("type"), "url": s.get("url")}
-        for s in (brand.get("socials") or [])
-        if isinstance(s, dict) and isinstance(s.get("url"), str)
-    ]
+    logos: list[dict[str, Any]] = []
+    for l in brand.get("logos") or []:
+        if not isinstance(l, dict) or not isinstance(l.get("url"), str):
+            continue
+        try:
+            clean_u = validate_public_url(l["url"])
+        except ContextDevError:
+            continue
+        logos.append({"url": clean_u, "type": l.get("type"), "mode": l.get("mode")})
+
+    socials: list[dict[str, Any]] = []
+    for s in brand.get("socials") or []:
+        if not isinstance(s, dict) or not isinstance(s.get("url"), str):
+            continue
+        try:
+            clean_u = validate_public_url(s["url"])
+        except ContextDevError:
+            continue
+        socials.append({"type": s.get("type"), "url": clean_u})
 
     accent = colors[0] if colors else "#111827"
     logo_html = ""
@@ -241,20 +253,73 @@ def run_brand_kit(
     if out_html is not None:
         atomic_write_text(out_html, email_html)
     if out_md is not None:
+        safe_md_title = html.escape(title.replace("\r", " ").replace("\n", " "), quote=False)
+        safe_md_desc = html.escape(
+            (description or "N/A").replace("\r", " ").replace("\n", " "),
+            quote=False,
+        )
         lines = [
-            f"# Client Brand Kit: {title} (`{clean_domain}`)",
+            f"# Client Brand Kit: {safe_md_title} (`{clean_domain}`)",
             "",
             f"- **Credits used:** `{client.ledger.total_credits}`",
-            f"- **Description:** {description or 'N/A'}",
+            f"- **Description:** {safe_md_desc}",
             f"- **Palette:** {', '.join(f'`{c}`' for c in colors[:8]) or 'None returned'}",
             "",
             "## Logos",
         ]
         for lg in logos[:6]:
-            lines.append(f"- `{lg.get('type') or 'logo'}` ({lg.get('mode') or 'default'}): {lg['url']}")
+            safe_type = html.escape(str(lg.get("type") or "logo").replace("\r", " ").replace("\n", " "), quote=False)
+            safe_mode = html.escape(str(lg.get("mode") or "default").replace("\r", " ").replace("\n", " "), quote=False)
+            lines.append(f"- `{safe_type}` ({safe_mode}): {lg['url']}")
         atomic_write_text(out_md, "\n".join(lines) + "\n")
 
     return result
+
+
+def _validate_browser_actions(actions: Any) -> list[dict[str, Any]]:
+    if not isinstance(actions, list) or len(actions) == 0 or len(actions) > 5:
+        raise ContextDevError("actions must be a JSON list of 1 to 5 browser action objects.")
+    for idx, act in enumerate(actions, 1):
+        if not isinstance(act, dict):
+            raise ContextDevError(f"Action #{idx} must be a JSON object.")
+        atype = act.get("type")
+        if atype == "perform":
+            instr = act.get("action")
+            if not isinstance(instr, str) or not instr.strip() or len(instr) > 500:
+                raise ContextDevError(f"Action #{idx} (perform) requires non-empty string 'action' (1-500 chars).")
+        elif atype == "wait":
+            ms = act.get("milliseconds")
+            if isinstance(ms, bool) or not isinstance(ms, int) or ms < 0 or ms > 30000:
+                raise ContextDevError(f"Action #{idx} (wait) requires integer 'milliseconds' (0-30000).")
+        elif atype == "waitFor":
+            sel = act.get("selector")
+            if not isinstance(sel, str) or not sel.strip() or len(sel) > 2048:
+                raise ContextDevError(f"Action #{idx} (waitFor) requires non-empty string 'selector' (1-2048 chars).")
+        elif atype == "scroll":
+            if "direction" in act and act["direction"] not in {"down", "up", "left", "right"}:
+                raise ContextDevError(f"Action #{idx} (scroll) direction must be down, up, left, or right.")
+            if "amount" in act:
+                amt = act["amount"]
+                valid_amt = amt in {"viewport", "max"} or (
+                    not isinstance(amt, bool) and isinstance(amt, int) and 1 <= amt <= 100000
+                )
+                if not valid_amt:
+                    raise ContextDevError(
+                        f"Action #{idx} (scroll) amount must be 'viewport', 'max', or int 1-100000."
+                    )
+            if "maxScrolls" in act:
+                ms_cnt = act["maxScrolls"]
+                if isinstance(ms_cnt, bool) or not isinstance(ms_cnt, int) or ms_cnt < 1 or ms_cnt > 50:
+                    raise ContextDevError(f"Action #{idx} (scroll) maxScrolls must be an integer 1-50.")
+            if "selector" in act:
+                ssel = act["selector"]
+                if not isinstance(ssel, str) or not ssel.strip() or len(ssel) > 2000:
+                    raise ContextDevError(f"Action #{idx} (scroll) selector must be a non-empty string <= 2000 chars.")
+        else:
+            raise ContextDevError(
+                f"Action #{idx} must have type 'perform', 'scroll', 'wait', or 'waitFor'."
+            )
+    return actions
 
 
 def run_ui_snap(
@@ -289,12 +354,7 @@ def run_ui_snap(
         "screenshotParams": {"area": shot_area, "format": img_format},
     }
     if actions is not None:
-        if not isinstance(actions, list) or len(actions) == 0 or len(actions) > 5:
-            raise ContextDevError("actions must be a JSON list of 1 to 5 browser action objects.")
-        for act in actions:
-            if not isinstance(act, dict) or act.get("type") not in {"perform", "scroll", "wait", "waitFor"}:
-                raise ContextDevError("Each action must be an object with type 'perform', 'scroll', 'wait', or 'waitFor'.")
-        body["sharedParams"] = {"actions": actions}
+        body["sharedParams"] = {"actions": _validate_browser_actions(actions)}
     if zdr:
         body["zdr"] = "enabled"
 
@@ -315,11 +375,18 @@ def run_ui_snap(
     data_url = shot["data"]
     if "," not in data_url:
         raise ContextDevError("Screenshot response did not contain a valid base64 data URL.")
-    _, encoded = data_url.split(",", 1)
+    header, encoded = data_url.split(",", 1)
+    header_low = header.lower().strip()
+    if not header_low.startswith("data:image/") or not header_low.endswith(";base64"):
+        raise ContextDevError(f"Screenshot response had unexpected data URL header: {header!r}")
+    if not encoded.strip():
+        raise ContextDevError("Screenshot response returned empty image payload.")
     try:
         raw_bytes = base64.b64decode(encoded, validate=True)
     except (binascii.Error, ValueError) as exc:
         raise ContextDevError(f"Invalid base64 screenshot payload: {exc}") from exc
+    if not raw_bytes:
+        raise ContextDevError("Screenshot response decoded to zero bytes.")
 
     atomic_write_bytes(out_image, raw_bytes)
     return {

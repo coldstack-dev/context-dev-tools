@@ -40,6 +40,9 @@ class _MockSuite78API(http.server.BaseHTTPRequestHandler):
     request_count: int = 0
     last_post_path: str = ""
     last_post_body: dict = {}
+    empty_screenshot: bool = False
+    highlights_fail: bool = False
+    highlights_redirect_url: str | None = None
 
     def log_message(self, format: str, *args: object) -> None:  # noqa: A002
         return
@@ -99,9 +102,13 @@ class _MockSuite78API(http.server.BaseHTTPRequestHandler):
                         "colors": [{"hex": "#2563eb"}, {"hex": "not-a-hex;color:red"}],
                         "logos": [
                             {"url": "javascript:alert(1)", "type": "icon", "mode": "light"},
+                            {"url": "https://user:pass@example.com/bad.svg", "type": "icon", "mode": "light"},
                             {"url": "https://example.com/logo.svg", "type": "logo", "mode": "light"},
                         ],
-                        "socials": [{"type": "github", "url": "https://github.com/example"}],
+                        "socials": [
+                            {"type": "bad", "url": "javascript:alert(1)"},
+                            {"type": "github", "url": "https://github.com/example"},
+                        ],
                     }
                 },
                 credits=10,
@@ -111,7 +118,7 @@ class _MockSuite78API(http.server.BaseHTTPRequestHandler):
         if self.path == "/v1/web/scrape":
             fmts = body.get("formats") or {}
             if fmts.get("screenshot"):
-                b64 = base64.b64encode(_PNG_1X1_BYTES).decode("ascii")
+                b64 = "" if _MockSuite78API.empty_screenshot else base64.b64encode(_PNG_1X1_BYTES).decode("ascii")
                 self._send(
                     200,
                     {"screenshot": {"requested": True, "success": True, "data": f"data:image/png;base64,{b64}"}},
@@ -171,17 +178,23 @@ class _MockSuite78API(http.server.BaseHTTPRequestHandler):
                 )
                 return
             if fmts.get("highlights"):
-                self._send(
-                    200,
-                    {
-                        "highlights": {
-                            "requested": True,
-                            "success": True,
-                            "data": ["[Key Framework] Focus on measurable shipping velocity."],
-                        }
-                    },
-                    credits=2,
-                )
+                if _MockSuite78API.highlights_fail:
+                    self._send(
+                        200,
+                        {"highlights": {"requested": True, "success": False, "error_code": "NO_CONTENT", "data": []}},
+                        credits=1,
+                    )
+                    return
+                payload: dict = {
+                    "highlights": {
+                        "requested": True,
+                        "success": True,
+                        "data": ["[Key Framework] Focus on measurable shipping velocity."],
+                    }
+                }
+                if _MockSuite78API.highlights_redirect_url:
+                    payload["url"] = _MockSuite78API.highlights_redirect_url
+                self._send(200, payload, credits=2)
                 return
             if fmts.get("markdown"):
                 self._send(
@@ -282,6 +295,9 @@ class TestSuites7And8(unittest.TestCase):
         _MockSuite78API.request_count = 0
         _MockSuite78API.last_post_path = ""
         _MockSuite78API.last_post_body = {}
+        _MockSuite78API.empty_screenshot = False
+        _MockSuite78API.highlights_fail = False
+        _MockSuite78API.highlights_redirect_url = None
 
     def _client(self) -> ContextDevClient:
         return ContextDevClient(
@@ -315,10 +331,15 @@ class TestSuites7And8(unittest.TestCase):
             self.assertEqual(res["colors"], ["#2563eb"])
             self.assertEqual(len(res["logos"]), 1)
             self.assertEqual(res["logos"][0]["url"], "https://example.com/logo.svg")
+            self.assertEqual(len(res["socials"]), 1)
+            self.assertEqual(res["socials"][0]["url"], "https://github.com/example")
             html_text = out_html.read_text(encoding="utf-8")
             self.assertNotIn("<script>", html_text)
             self.assertNotIn("javascript:", html_text)
             self.assertIn("&lt;script&gt;", html_text)
+            md_text = out_md.read_text(encoding="utf-8")
+            self.assertNotIn("<script>", md_text)
+            self.assertIn("&lt;script&gt;", md_text)
 
     def test_ui_snap_and_actions_validation(self) -> None:
         c = self._client()
@@ -348,7 +369,9 @@ class TestSuites7And8(unittest.TestCase):
             r_img = run_asset_audit(c, url="https://example.com", enrich=["dimensions"], out_csv=img_csv)
             self.assertEqual(r_img["images_found"], 2)
             self.assertEqual(r_img["missing_alt_count"], 1)
-            self.assertIn("'\n=HYPERLINK", img_csv.read_text(encoding="utf-8"))
+            img_csv_text = img_csv.read_text(encoding="utf-8")
+            self.assertIn("' =HYPERLINK", img_csv_text)
+            self.assertEqual(len(img_csv_text.splitlines()), 3)
 
             lnk_csv = Path(tmp) / "links.csv"
             lnk_md = Path(tmp) / "links.md"
@@ -491,6 +514,83 @@ class TestSuites7And8(unittest.TestCase):
                 tokens = shlex.split(run["command"])
                 self.assertEqual(tokens[0], "ctx-tools")
                 parser.parse_args(tokens[1:])
+
+    def test_regression_audit_round1_suites_7_8(self) -> None:
+        c = self._client()
+
+        # 1. page-extract rejects malformed properties & NaN with 0 requests
+        with self.assertRaises(ContextDevError):
+            run_page_extract(c, url="https://example.com", schema={"type": "object", "properties": []})
+        with self.assertRaises(ContextDevError):
+            run_page_extract(c, url="https://example.com", schema={"type": "object", "default": float("nan")})
+
+        # 2. entity-news rejects punctuation-only ticker & bad ISIN check digit with 0 requests
+        with self.assertRaises(ContextDevError):
+            run_entity_news(c, ticker="---")
+        with self.assertRaises(ContextDevError):
+            run_entity_news(c, isin="US0378331009")  # valid AAPL ISIN ends with 5
+
+        # 3. ui-snap rejects invalid per-action fields & JSON null actions-file with 0 requests
+        with tempfile.TemporaryDirectory() as tmp:
+            shot = Path(tmp) / "s.png"
+            with self.assertRaises(ContextDevError):
+                run_ui_snap(c, url="https://example.com", out_image=shot, actions=[{"type": "wait"}])
+            with self.assertRaises(ContextDevError):
+                run_ui_snap(c, url="https://example.com", out_image=shot, actions=[{"type": "perform", "action": ""}])
+            null_file = Path(tmp) / "null.json"
+            null_file.write_text("null\n", encoding="utf-8")
+            err = io.StringIO()
+            with redirect_stderr(err):
+                rc = cli_main(["ui-snap", "--url", "https://example.com", "--out", str(shot), "--actions-file", str(null_file)])
+            self.assertEqual(rc, 2)
+
+            # 4. Empty output path & input-file overwrite collision rejected upfront
+            with self.assertRaises(ContextDevError):
+                run_theme_diff(c, domain="example.com", out_json="")
+            schema_file = Path(tmp) / "schema.json"
+            schema_file.write_text('{"type": "object"}\n', encoding="utf-8")
+            err2 = io.StringIO()
+            with redirect_stderr(err2):
+                rc2 = cli_main(
+                    ["page-extract", "--url", "https://example.com", "--schema-file", str(schema_file), "--out-json", str(schema_file)]
+                )
+            self.assertEqual(rc2, 2)
+            self.assertIn("must not overwrite input", err2.getvalue())
+
+            # 5. policy-guard rejects action-mismatched flags & >253-char domain rules
+            with self.assertRaises(ContextDevError):
+                run_policy_guard(c, action="scrape", url="https://example.com", name="ignored")
+            with self.assertRaises(ContextDevError):
+                run_policy_guard(c, action="scrape", url="https://example.com", applies_to="organization")
+            with self.assertRaises(ContextDevError):
+                run_policy_guard(c, action="list-policies", name="ignored")
+            long_dom = ("a" * 50 + ".") * 5 + "com"
+            with self.assertRaises(ContextDevError):
+                run_policy_guard(None, action="create-policy", allow_domains=[long_dom], dry_run=True)
+
+            self.assertEqual(_MockSuite78API.request_count, 0)
+
+            # 8. ui-snap rejects zero-byte screenshot payload
+            _MockSuite78API.empty_screenshot = True
+            with self.assertRaises(ContextDevError):
+                run_ui_snap(c, url="https://example.com", out_image=shot)
+            self.assertFalse(shot.exists())
+
+            # 9a. framework-distill Markdown reports 0 / 1 attempted on failed highlights
+            _MockSuite78API.highlights_fail = True
+            md_path = Path(tmp) / "distill.md"
+            r_fail = run_framework_distill(c, topic="testing", question="what?", max_pages=1, out_md=md_path)
+            self.assertEqual(r_fail["pages_distilled"], 0)
+            self.assertEqual(r_fail["pages_failed"], 1)
+            self.assertIn("0 / 1 attempted (1 failed)", md_path.read_text(encoding="utf-8"))
+
+            # 9b. framework-distill blocks redirect destination to pirate host
+            _MockSuite78API.highlights_fail = False
+            _MockSuite78API.highlights_redirect_url = "https://libgen.is/redirected"
+            r_redir = run_framework_distill(c, topic="testing", question="what?", max_pages=1)
+            self.assertEqual(r_redir["pages_distilled"], 0)
+            self.assertEqual(r_redir["pages_failed"], 1)
+            self.assertEqual(r_redir["blocked_urls_count"], 3)
 
 
 if __name__ == "__main__":

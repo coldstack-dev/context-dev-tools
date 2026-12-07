@@ -486,7 +486,21 @@ def _validate_cli_output_paths(args: argparse.Namespace) -> None:
         ("out_html", "--out-html"),
         ("state_file", "--state-file"),
     )
-    validate_output_paths(*((flag, getattr(args, attr, None)) for attr, flag in output_attrs))
+    input_attrs = (
+        ("key_file", "--key-file"),
+        ("schema_file", "--schema-file"),
+        ("actions_file", "--actions-file"),
+        ("format_file", "--format-file"),
+        ("urls_file", "--urls-file"),
+        ("queries_file", "--queries-file"),
+        ("body_file", "--body-file"),
+        ("secret_file", "--secret-file"),
+        ("file", "file"),
+    )
+    validate_output_paths(
+        *((flag, getattr(args, attr, None)) for attr, flag in output_attrs),
+        input_pairs=tuple((flag, getattr(args, attr, None)) for attr, flag in input_attrs),
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -878,11 +892,13 @@ def main(argv: list[str] | None = None) -> int:
             )
         elif args.command == "ui-snap":
             actions = None
-            if args.actions_file:
+            if args.actions_file is not None:
                 try:
                     loaded_actions = json.loads(Path(args.actions_file).read_text(encoding="utf-8"))
                 except (OSError, UnicodeError, json.JSONDecodeError) as exc:
                     raise ContextDevError(f"Failed to read JSON --actions-file: {exc}") from exc
+                if not isinstance(loaded_actions, list):
+                    raise ContextDevError("--actions-file must contain a JSON array of 1 to 5 browser action objects.")
                 actions = loaded_actions
             result = run_ui_snap(
                 client,
