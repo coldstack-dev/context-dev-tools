@@ -18,7 +18,14 @@ import urllib.parse
 from pathlib import Path
 from typing import Any
 
-from .client import ContextDevClient, ContextDevError, atomic_write_text, safe_slug, validate_public_url
+from .client import (
+    ContextDevClient,
+    ContextDevError,
+    atomic_write_text,
+    safe_slug,
+    validate_output_paths,
+    validate_public_url,
+)
 
 _DOMAIN_RE = re.compile(
     r"\A[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+\Z"
@@ -31,20 +38,11 @@ _CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r", "\n")
 
 
 def _check_output_paths(*pairs: tuple[str, str | Path | None]) -> None:
-    seen: dict[Path, str] = {}
-    for label, raw in pairs:
-        if raw is None:
-            continue
-        p = Path(raw).resolve()
-        if p.exists() and p.is_dir():
-            raise ContextDevError(f"{label} points to an existing directory, not a file: {raw}")
-        if p in seen:
-            raise ContextDevError(f"{seen[p]} and {label} must resolve to different file paths.")
-        seen[p] = label
+    validate_output_paths(*pairs)
 
 
 def _check_distinct_outputs(path_a: str | Path | None, path_b: str | Path | None, label_a: str, label_b: str) -> None:
-    _check_output_paths((label_a, path_a), (label_b, path_b))
+    validate_output_paths((label_a, path_a), (label_b, path_b))
 
 
 def _safe_csv_cell(val: Any) -> Any:

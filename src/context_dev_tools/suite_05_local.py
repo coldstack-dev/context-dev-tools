@@ -19,7 +19,13 @@ import urllib.parse
 from pathlib import Path
 from typing import Any
 
-from .client import ContextDevClient, ContextDevError, atomic_write_text, validate_public_url
+from .client import (
+    ContextDevClient,
+    ContextDevError,
+    atomic_write_text,
+    validate_output_paths,
+    validate_public_url,
+)
 
 ALLOWED_GMAPS_SORTS = {"newest", "oldest", "relevant", "highest", "lowest"}
 _CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r", "\n")
@@ -28,6 +34,9 @@ _BRANCH_CODE_RE = re.compile(r"\A[A-Za-z0-9]{2,12}\Z")
 _GMAPS_HOST_RE = re.compile(
     r"\A(?:(?:www|maps|search)\.)?google\.(?:com|co\.[a-z]{2}|com\.[a-z]{2}|[a-z]{2})\Z"
 )
+_GMAPS_CID_RE = re.compile(r"\A-?[0-9]+\Z")
+_GMAPS_PLACE_OR_SEARCH_PATH_RE = re.compile(r"\A/maps/(?:place|search)/[^/]+(?:/[^/]+)*/?\Z")
+_YELP_BIZ_PATH_RE = re.compile(r"\A/biz/[^/]+/?\Z")
 _TRIPADVISOR_HOST_RE = re.compile(
     r"\A(?:[a-z0-9-]+\.)?tripadvisor\.(?:com|co\.[a-z]{2}|com\.[a-z]{2}|[a-z]{2,3})\Z"
 )
@@ -37,20 +46,11 @@ _TRIPADVISOR_REVIEW_PATH_RE = re.compile(
 
 
 def _check_output_paths(*pairs: tuple[str, str | Path | None]) -> None:
-    seen: dict[Path, str] = {}
-    for label, raw in pairs:
-        if raw is None:
-            continue
-        p = Path(raw).resolve()
-        if p.exists() and p.is_dir():
-            raise ContextDevError(f"{label} points to an existing directory, not a file: {raw}")
-        if p in seen:
-            raise ContextDevError(f"{seen[p]} and {label} must resolve to different file paths.")
-        seen[p] = label
+    validate_output_paths(*pairs)
 
 
 def _check_distinct_outputs(path_a: str | Path | None, path_b: str | Path | None, label_a: str, label_b: str) -> None:
-    _check_output_paths((label_a, path_a), (label_b, path_b))
+    validate_output_paths((label_a, path_a), (label_b, path_b))
 
 
 def _safe_csv_cell(val: Any) -> Any:
@@ -94,10 +94,14 @@ def _is_google_maps_reviews_url(url: str) -> bool:
     qs = urllib.parse.parse_qs(parts.query)
     if host.startswith("search."):
         return path == "/local/reviews" and bool(qs.get("placeid") and qs["placeid"][0].strip())
-    if path.startswith("/maps/place/") or path.startswith("/maps/search/"):
-        return len(path.rstrip("/").split("/")) >= 4
-    if host.startswith("maps.") or path.startswith("/maps"):
-        return bool(qs.get("cid") and qs["cid"][0].strip())
+    if _GMAPS_PLACE_OR_SEARCH_PATH_RE.match(path):
+        return True
+    cid_vals = qs.get("cid")
+    if cid_vals and _GMAPS_CID_RE.match(cid_vals[0].strip()):
+        if host.startswith("maps.") and path in {"/", "/maps", "/maps/"}:
+            return True
+        if path in {"/maps", "/maps/"}:
+            return True
     return False
 
 
@@ -363,8 +367,7 @@ def run_hospitality_radar(
         clean_yelp = validate_public_url(_reject_newlines(yelp_url, "yelp_url"))
         yp = urllib.parse.urlsplit(clean_yelp)
         yh = (yp.hostname or "").lower()
-        biz_parts = [p for p in yp.path.split("/") if p]
-        if yh not in {"yelp.com", "www.yelp.com", "m.yelp.com"} or len(biz_parts) != 2 or biz_parts[0] != "biz":
+        if yh not in {"yelp.com", "www.yelp.com", "m.yelp.com"} or not _YELP_BIZ_PATH_RE.match(yp.path):
             raise ContextDevError(f"Expected a yelp.com/biz/<slug> URL, got: {yelp_url!r}")
     if tripadvisor_url:
         clean_ta = validate_public_url(_reject_newlines(tripadvisor_url, "tripadvisor_url"))

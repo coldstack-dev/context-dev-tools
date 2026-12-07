@@ -113,6 +113,26 @@ def validate_public_url(url: str) -> str:
     return cleaned
 
 
+def validate_output_paths(*pairs: tuple[str, str | Path | None]) -> None:
+    """Validate that output file paths do not collide, nest inside each other, or target directories."""
+    resolved_items: list[tuple[str, Path]] = []
+    for label, raw in pairs:
+        if raw is None or raw == "":
+            continue
+        p = Path(raw).resolve()
+        if p.exists() and p.is_dir():
+            raise ContextDevError(f"{label} points to an existing directory, not a file: {raw}")
+        for ancestor in p.parents:
+            if ancestor.exists() and not ancestor.is_dir():
+                raise ContextDevError(f"{label} has a non-directory parent path: {ancestor}")
+        for prev_label, prev_path in resolved_items:
+            if p == prev_path:
+                raise ContextDevError(f"{prev_label} and {label} must resolve to different file paths.")
+            if p in prev_path.parents or prev_path in p.parents:
+                raise ContextDevError(f"{prev_label} and {label} cannot nest one output file inside another.")
+        resolved_items.append((label, p))
+
+
 def atomic_write_text(dest: str | Path, text: str) -> None:
     """Atomically write UTF-8 text to dest via temp file + os.replace."""
     target = Path(dest)

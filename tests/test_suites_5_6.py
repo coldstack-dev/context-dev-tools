@@ -390,6 +390,10 @@ class TestSuites5And6(unittest.TestCase):
             "https://www.google.evil.com/maps/place/foo",
             "https://www.google.com/search?q=coffee",
             "https://www.google.com/about",
+            "https://maps.google.com/foo?cid=123",
+            "https://www.google.com/maps/about?cid=123",
+            "https://www.google.com/maps/place//foo",
+            "https://maps.google.com/?cid=notanumber",
             "https://maps.google.com/?cid=123\n",
             "https://example.com/maps",
         ):
@@ -465,6 +469,7 @@ class TestSuites5And6(unittest.TestCase):
         # Bare /biz/ without slug, extra Yelp segments, and non-review Tripadvisor paths must fail with 0 requests
         for bad_kwargs in (
             {"yelp_url": "https://www.yelp.com/biz/"},
+            {"yelp_url": "https://www.yelp.com/biz//sample-cafe"},
             {"yelp_url": "https://www.yelp.com/biz/demo-cafe-sf/extra"},
             {"tripadvisor_url": "https://www.tripadvisor.com/ShowUserReviews-g60713-d12345.html"},
             {"tripadvisor_url": "https://www.tripadvisor.com/Search?q=hotels"},
@@ -691,6 +696,24 @@ class TestSuites5And6(unittest.TestCase):
                 rc2 = cli_main(["maps-reviews", "--url", "https://maps.google.com/?cid=1", "--out-json", tmp])
             self.assertEqual(rc2, 2)
             self.assertIn("existing directory", err_buf2.getvalue())
+
+            # Parent-child nested output paths must fail upfront in both CLI and library guards
+            nested = str(Path(tmp) / "report.json" / "data.json")
+            parent_file = str(Path(tmp) / "report.json")
+            err_buf3 = io.StringIO()
+            with redirect_stderr(err_buf3):
+                rc3 = cli_main(
+                    ["--receipt", parent_file, "maps-reviews", "--url", "https://maps.google.com/?cid=1", "--out-json", nested]
+                )
+            self.assertEqual(rc3, 2)
+            self.assertIn("cannot nest", err_buf3.getvalue())
+
+            _MockSuite56API.request_count = 0
+            with self.assertRaises(ContextDevError):
+                run_maps_reviews(c, url="https://maps.google.com/?cid=1", out_md=parent_file, out_json=nested)
+            with self.assertRaises(ContextDevError):
+                run_styleguide_kit(c, domain="context.dev", out_css=parent_file, out_json=nested)
+            self.assertEqual(_MockSuite56API.request_count, 0)
 
         # Every command in committed Suite 5 & Suite 6 receipts parses cleanly in CLI parser
         parser = _build_parser()

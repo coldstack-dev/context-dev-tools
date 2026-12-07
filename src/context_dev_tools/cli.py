@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__
-from .client import ContextDevClient, ContextDevError, resolve_api_key
+from .client import ContextDevClient, ContextDevError, resolve_api_key, validate_output_paths
 from .suite_01_dev import (
     run_batch_scrape,
     run_changelog_watch,
@@ -381,17 +381,7 @@ def _validate_cli_output_paths(args: argparse.Namespace) -> None:
         ("out_css", "--out-css"),
         ("state_file", "--state-file"),
     )
-    seen: dict[Path, str] = {}
-    for attr, flag in output_attrs:
-        val = getattr(args, attr, None)
-        if not val:
-            continue
-        resolved = Path(val).resolve()
-        if resolved.exists() and resolved.is_dir():
-            raise ContextDevError(f"{flag} points to an existing directory, not a file: {val}")
-        if resolved in seen:
-            raise ContextDevError(f"{seen[resolved]} and {flag} must resolve to different file paths.")
-        seen[resolved] = flag
+    validate_output_paths(*((flag, getattr(args, attr, None)) for attr, flag in output_attrs))
 
 
 def main(argv: list[str] | None = None) -> int:
