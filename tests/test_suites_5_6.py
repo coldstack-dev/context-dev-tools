@@ -730,13 +730,18 @@ class TestSuites5And6(unittest.TestCase):
             with self.assertRaises(ContextDevError):
                 run_styleguide_kit(c, domain="context.dev", out_json=dotdot_through_file)
 
-            # Symlinked directory + `..` before traversing an existing file must also fail upfront
+            # Symlinked directory with a DIFFERENT parent than its target + `..` before traversing an existing file
             if hasattr(os, "symlink"):
-                sub_dir = Path(tmp) / "real_sub"
-                sub_dir.mkdir()
-                link_dir = Path(tmp) / "link_sub"
+                target_parent = Path(tmp) / "target_parent"
+                sub_dir = target_parent / "real_sub"
+                sub_dir.mkdir(parents=True)
+                target_file = target_parent / "target_file.txt"
+                target_file.write_text("hi\n", encoding="utf-8")
+                link_holder = Path(tmp) / "link_holder"
+                link_holder.mkdir()
+                link_dir = link_holder / "link_sub"
                 os.symlink(sub_dir, link_dir)
-                sym_through_file = str(link_dir) + "/../existing.txt/../data.json"
+                sym_through_file = str(link_dir) + "/../target_file.txt/../data.json"
                 err_buf5 = io.StringIO()
                 with redirect_stderr(err_buf5):
                     rc5 = cli_main(
