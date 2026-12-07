@@ -89,12 +89,13 @@ def _validate_youtube_url(raw: str) -> str:
         if qs.get("v") and qs["v"][0].strip():
             return clean
         raise ContextDevError(f"Expected a YouTube /watch?v=<id> URL, got: {raw!r}")
-    if re.match(r"\A/(?:shorts|live|embed)/[^/]+/?\Z", path):
+    m_vid = re.match(r"\A/(?:shorts|live|embed)/([A-Za-z0-9_-]{6,32})/?\Z", path)
+    if m_vid and m_vid.group(1).lower() != "videoseries":
         return clean
     raise ContextDevError(f"Expected a YouTube video, Short, Live, or embed URL, got: {raw!r}")
 
 
-_MD_SPECIAL_RE = re.compile(r"([\\`*_~\[\]()#!|])")
+_MD_SPECIAL_RE = re.compile(r"([\\`*_~\[\]()#!|+\-=>.])")
 
 
 def _safe_md_inline(text: Any) -> str:
@@ -110,7 +111,8 @@ def _safe_md_url(raw_url: Any) -> str:
     except ContextDevError:
         return ""
     return (
-        clean.replace(" ", "%20")
+        clean.replace("\\", "%5C")
+        .replace(" ", "%20")
         .replace("(", "%28")
         .replace(")", "%29")
         .replace("<", "%3C")
@@ -338,7 +340,7 @@ def run_guest_prep(
             lines.extend(
                 [
                     "## Company Context",
-                    f"- **Name:** {_safe_md_inline(company.get('title'))} (`{company.get('domain')}`)",
+                    f"- **Name:** {_safe_md_inline(company.get('title'))} ({_safe_md_inline(company.get('domain'))})",
                     f"- **Summary:** {_safe_md_inline(company.get('description'))}",
                     "",
                 ]

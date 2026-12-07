@@ -459,7 +459,7 @@ class TestSuites9And10(unittest.TestCase):
 
             # 3. Markdown inline escaper escapes Markdown delimiters as well as HTML
             escaped = _safe_md_inline("[click](https://evil.example) *bold* `code` <b>x</b>")
-            self.assertIn(r"\[click\]\(https://evil.example\)", escaped)
+            self.assertIn(r"\[click\]\(https://evil\.example\)", escaped)
             self.assertIn("&lt;b&gt;", escaped)
 
             # 4. Creator input validation rejects YouTube channel/playlist, empty flags, and double-hash tags with 0 requests
@@ -500,20 +500,65 @@ class TestSuites9And10(unittest.TestCase):
             with self.assertRaises(ContextDevError):
                 run_question_bank(c, subreddit="python", tiktok_tag="#python")
 
-            # DESIGN.md generator output check
+            # DESIGN.md generator output check (including backtick + HTML neutralization)
             dmd = _emit_design_md(
                 "stripe.com",
                 "light",
                 {
-                    "colors": {"accent": "#533afd"},
+                    "colors": {"accent": "#533afd`<b>x</b>"},
                     "typography": {"headings": {"h1": {"fontFamily": "sohne-var", "fontSize": "48px", "lineHeight": "55px"}}},
                     "elementSpacing": {"md": "30px"},
                 },
                 [{"family": "sohne-var"}],
             )
             self.assertIn("# DESIGN.md (stripe.com - light mode)", dmd)
-            self.assertIn("`accent`: `#533afd`", dmd)
+            self.assertNotIn("<b>", dmd)
+            self.assertIn("&lt;b&gt;", dmd)
             self.assertIn("`h1`: family `sohne-var`", dmd)
+
+            # Round-2 regressions: symlinked kb-sync destination, Markdown HR/trailing-backslash/domain escaping,
+            # YouTube /embed/videoseries rejection, and 100-USE-CASES-COVERAGE.md count reconciliation
+            from context_dev_tools.suite_10_creators import _safe_md_url
+
+            self.assertEqual(_safe_md_inline("---"), r"\-\-\-")
+            self.assertTrue(_safe_md_url("https://example.com/path\\").endswith("%5C"))
+
+            _MockSuite910API.request_count = 0
+            with self.assertRaises(ContextDevError):
+                run_newsletter_engine(
+                    c,
+                    topic="ai",
+                    subreddit="python",
+                    youtube_url="https://www.youtube.com/embed/videoseries?list=PL12345",
+                )
+            with self.assertRaises(ContextDevError):
+                run_guest_prep(
+                    c,
+                    guest_name="Jane",
+                    youtube_url="https://www.youtube.com/embed/videoseries?list=PL12345",
+                )
+            self.assertEqual(_MockSuite910API.request_count, 0)
+
+            if hasattr(os, "symlink"):
+                import hashlib
+                from context_dev_tools.client import safe_slug
+
+                kb_sym = Path(tmp) / "kb_sym"
+                kb_sym.mkdir()
+                u_first = "https://docs.example.com/quickstart"
+                stem = safe_slug("docs.example.com-quickstart")[:80]
+                h8 = hashlib.sha256(u_first.encode("utf-8")).hexdigest()[:8]
+                os.symlink(kb_sym / "SYNC_MANIFEST.json", kb_sym / f"{stem}-{h8}.md")
+                with self.assertRaises(ContextDevError):
+                    run_kb_sync(c, start_url="https://docs.example.com", out_dir=kb_sym, max_new_pages=1)
+
+            cov_text = (Path(__file__).resolve().parent.parent / "100-USE-CASES-COVERAGE.md").read_text(encoding="utf-8")
+            live_rows = sum(1 for ln in cov_text.splitlines() if "| Live |" in ln)
+            planned_rows = sum(1 for ln in cov_text.splitlines() if "| Planned |" in ln)
+            self.assertEqual(live_rows, 86)
+            self.assertEqual(planned_rows, 14)
+            self.assertIn("**86 / 100**", cov_text)
+            self.assertIn("**14 / 100**", cov_text)
 
 
 if __name__ == "__main__":

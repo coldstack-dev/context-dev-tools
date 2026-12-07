@@ -147,18 +147,18 @@ Every single tool below was live-verified on `2026-12-07` against Context.dev (`
 
 ---
 
-## Official 100 Context.dev Use Cases Coverage (`83 / 100` Live Today)
+## Official 100 Context.dev Use Cases Coverage (`86 / 100` Live Today)
 
-See **[`100-USE-CASES-COVERAGE.md`](100-USE-CASES-COVERAGE.md)** for the full 1-to-1 checklist mapping Context.dev's published **100 Context.dev Use Cases (`#1`-`#100`)** directly to runnable `ctx-tools` commands (`83` live today in `v1.0.0`, `17` queued for future extensions).
+See **[`100-USE-CASES-COVERAGE.md`](100-USE-CASES-COVERAGE.md)** for the full 1-to-1 checklist mapping Context.dev's published **100 Context.dev Use Cases (`#1`-`#100`)** directly to runnable `ctx-tools` commands (`86` live today in `v1.0.0`, `14` queued for future extensions).
 
 ---
 
-## 21 Free `0`-Credit Browser Tools (`context.dev/free-tools`)
+## 22 Free `0`-Credit Browser Tools (`context.dev/free-tools`)
 
-Need a quick check without even opening a terminal or creating an API key? Context.dev also hosts **21 free browser tools** at **[context.dev/free-tools](https://www.context.dev/free-tools)** (`0` credits, zero signup):
+Need a quick check without even opening a terminal or creating an API key? Context.dev also hosts **22 free browser tools** at **[context.dev/free-tools](https://www.context.dev/free-tools)** (`0` credits, zero signup):
 
 - **Design & Agent Gems:** `design-md-generator` *(or generate `DESIGN.md` from CLI via `ctx-tools styleguide-kit --out-design-md ./DESIGN.md`)*, `ai-seo-geo-checker`, `llms-txt-generator`, `brand-font-finder`, `similar-companies`, `twitter-card-checker`.
-- **Full 21-Tool Catalog:** `ad-maker`, `ai-seo-geo-checker`, `brand-font-finder`, `design-md-generator`, `dns-lookup`, `email-signature`, `image-extractor`, `llms-txt-generator`, `naics-sic-code-lookup`, `robots-txt-tester`, `similar-companies`, `sitemap-builder`, `sitemap-checker`, `structured-data-extractor`, `twitter-card-checker`, `url-extractor`, `url-to-json`, `url-to-markdown`, `user-agent-generator`, `website-screenshot`, `website-to-text`.
+- **Full 22-Tool Catalog:** `ad-maker`, `ai-seo-geo-checker`, `brand-font-finder`, `design-md-generator`, `dns-lookup`, `email-signature`, `image-extractor`, `llms-txt-generator`, `naics-sic-code-lookup`, `ratio-checker`, `robots-txt-tester`, `similar-companies`, `sitemap-builder`, `sitemap-checker`, `structured-data-extractor`, `twitter-card-checker`, `url-extractor`, `url-to-json`, `url-to-markdown`, `user-agent-generator`, `website-screenshot`, `website-to-text`.
 
 ---
 

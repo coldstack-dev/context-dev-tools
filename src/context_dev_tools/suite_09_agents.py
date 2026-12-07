@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import urllib.parse
 from pathlib import Path
@@ -365,8 +366,10 @@ def run_kb_sync(
     target_resolved = target_dir.resolve()
 
     # Preflight ALL deterministic destination paths BEFORE spending credits on page scrapes
+    manifest_resolved = manifest_path.resolve()
     planned_targets: list[tuple[str, str, Path]] = []
     used_names: set[str] = set()
+    seen_resolved: set[Path] = {manifest_resolved}
     for page_url in to_fetch:
         parsed_u = urllib.parse.urlsplit(page_url)
         stem = safe_slug(f"{parsed_u.hostname or 'page'}-{parsed_u.path.strip('/') or 'index'}")[:80]
@@ -377,11 +380,25 @@ def run_kb_sync(
             fname = f"{stem}-{h8}-{suffix}.md"
             suffix += 1
         used_names.add(fname)
-        dest = (target_dir / fname).resolve()
+        raw_dest = target_dir / fname
+        if raw_dest.is_symlink():
+            raise ContextDevError(f"Refused symlinked sync destination inside out_dir: {raw_dest}")
+        dest = raw_dest.resolve()
         if target_resolved not in dest.parents:
             raise ContextDevError(f"Refused unsafe path outside out_dir: {dest}")
         if dest.exists() and dest.is_dir():
             raise ContextDevError(f"Sync destination conflicts with existing directory: {dest}")
+        if dest in seen_resolved:
+            raise ContextDevError(f"Sync destination collides with manifest or another synced page: {dest}")
+        if dest.exists():
+            for prev in seen_resolved:
+                if prev.exists():
+                    try:
+                        if os.path.samefile(dest, prev):
+                            raise ContextDevError(f"Sync destination aliases manifest or another synced page: {dest}")
+                    except OSError:
+                        pass
+        seen_resolved.add(dest)
         planned_targets.append((page_url, fname, dest))
 
     synced = 0

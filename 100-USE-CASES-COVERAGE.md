@@ -2,8 +2,8 @@
 
 How `ColdStack-dev/context-dev-tools` (`v1.0.0`, 50 live-verified CLI tools across 10 suites) maps 1-to-1 to Context.dev's published **100 use cases**.
 
-- **Directly runnable today via `ctx-tools`:** **83 / 100**
-- **Queued for post-`v1.0.0` extensions:** **17 / 100**
+- **Directly runnable today via `ctx-tools`:** **86 / 100**
+- **Queued for post-`v1.0.0` extensions:** **14 / 100**
 
 | # | Official Context.dev Use Case | Status | Runnable `ctx-tools` Command |
 |---:|---|---|---|
