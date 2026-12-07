@@ -1,0 +1,150 @@
+{
+  "verified_at": "2026-12-07",
+  "suite": "05-local-business",
+  "runs": [
+    {
+      "tool": "maps-reviews",
+      "command": "ctx-tools maps-reviews --url 'https://maps.google.com/?cid=16537904221077587530' --sort newest --limit 20",
+      "receipt": {
+        "tool": "maps-reviews",
+        "total_calls": 1,
+        "total_credits_used": 1,
+        "total_elapsed_ms": 829,
+        "calls": [
+          {
+            "method": "POST",
+            "endpoint": "/web/scrape",
+            "status": 200,
+            "credits_used": 1,
+            "elapsed_ms": 829,
+            "request_id": "88fe1f91-ab5b-4aad-9571-a0adaf03391a",
+            "note": "google-maps-reviews sort=newest limit=20"
+          }
+        ]
+      },
+      "reviews_fetched": 20,
+      "low_rating_count": 3
+    },
+    {
+      "tool": "local-leads",
+      "command": "ctx-tools local-leads --query 'coffee in San Francisco' --enrich-contacts 1",
+      "receipt": {
+        "tool": "local-leads",
+        "total_calls": 2,
+        "total_credits_used": 2,
+        "total_elapsed_ms": 361,
+        "calls": [
+          {
+            "method": "POST",
+            "endpoint": "/web/scrape",
+            "status": 200,
+            "credits_used": 1,
+            "elapsed_ms": 166,
+            "request_id": "176285ae-c811-4cf4-bea6-e36831254999",
+            "note": "google-maps search"
+          },
+          {
+            "method": "POST",
+            "endpoint": "/web/scrape",
+            "status": 200,
+            "credits_used": 1,
+            "elapsed_ms": 195,
+            "request_id": "98afd769-fd6c-459e-874e-0f8539620228",
+            "note": "emails parser"
+          }
+        ]
+      },
+      "businesses_found": 177,
+      "websites_enriched": 1
+    },
+    {
+      "tool": "hospitality-radar",
+      "command": "ctx-tools hospitality-radar --yelp-url https://www.yelp.com/biz/gary-danko-san-francisco --tripadvisor-url https://www.tripadvisor.com/Hotel_Review-g60763-d93450-Reviews-Hyatt_Grand_Central_New_York-New_York_City_New_York.html",
+      "receipt": {
+        "tool": "hospitality-radar",
+        "total_calls": 2,
+        "total_credits_used": 2,
+        "total_elapsed_ms": 2502,
+        "calls": [
+          {
+            "method": "POST",
+            "endpoint": "/web/scrape",
+            "status": 200,
+            "credits_used": 1,
+            "elapsed_ms": 1828,
+            "request_id": "ca56954d-8d2f-4036-b83e-9b8681fe9065",
+            "note": "yelp-reviews"
+          },
+          {
+            "method": "POST",
+            "endpoint": "/web/scrape",
+            "status": 200,
+            "credits_used": 1,
+            "elapsed_ms": 674,
+            "request_id": "5d076e65-e239-41bb-a88b-917ada320b5f",
+            "note": "tripadvisor-reviews"
+          }
+        ]
+      },
+      "sources": [
+        {
+          "platform": "yelp",
+          "reviews_fetched": 20,
+          "low_star_count": 3
+        },
+        {
+          "platform": "tripadvisor",
+          "reviews_fetched": 21,
+          "owner_responses": 21,
+          "low_star_count": 4
+        }
+      ]
+    },
+    {
+      "tool": "yelp-rank",
+      "command": "ctx-tools yelp-rank --desc coffee --location 'San Francisco, CA'",
+      "receipt": {
+        "tool": "yelp-rank",
+        "total_calls": 1,
+        "total_credits_used": 1,
+        "total_elapsed_ms": 1185,
+        "calls": [
+          {
+            "method": "POST",
+            "endpoint": "/web/scrape",
+            "status": 200,
+            "credits_used": 1,
+            "elapsed_ms": 1185,
+            "request_id": "d79568a8-54e1-4cb7-bcac-5f69205e89c8",
+            "note": "yelp-search"
+          }
+        ]
+      },
+      "businesses_found": 20
+    },
+    {
+      "tool": "rental-cars",
+      "command": "ctx-tools rental-cars --brand avis --keyword Frankfurt",
+      "receipt": {
+        "tool": "rental-cars",
+        "total_calls": 1,
+        "total_credits_used": 1,
+        "total_elapsed_ms": 1035,
+        "calls": [
+          {
+            "method": "POST",
+            "endpoint": "/web/scrape",
+            "status": 200,
+            "credits_used": 1,
+            "elapsed_ms": 1035,
+            "request_id": "abca8384-3fed-408f-9fbe-fdc363b5244d",
+            "note": "car-rental-locations (avis)"
+          }
+        ]
+      },
+      "brand": "avis",
+      "locations_found": 9
+    }
+  ],
+  "total_credits_used": 7
+}

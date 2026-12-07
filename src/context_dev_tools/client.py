@@ -18,10 +18,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from . import __version__
+
 DEFAULT_API_BASE = "https://api.context.dev/v1"
 DEFAULT_READER_BASE = "https://r.context.dev"
 DEFAULT_SEARCH_BASE = "https://s.context.dev"
-USER_AGENT = "context-dev-tools/0.1.0 (+https://github.com/ColdStack-dev/context-dev-tools)"
+USER_AGENT = f"context-dev-tools/{__version__} (+https://github.com/ColdStack-dev/context-dev-tools)"
 
 _ALLOWED_SCHEMES = {"http", "https"}
 _SLUG_RE = re.compile(r"[^a-zA-Z0-9._-]+")
