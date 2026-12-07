@@ -76,13 +76,51 @@ def _validate_youtube_url(raw: str) -> str:
     clean = validate_public_url(_reject_newlines(raw, "youtube_url"))
     parts = urllib.parse.urlsplit(clean)
     host = (parts.hostname or "").lower()
-    if host not in _YOUTUBE_HOSTS or not parts.path.strip("/"):
+    if host not in _YOUTUBE_HOSTS:
         raise ContextDevError(f"Expected a YouTube video URL, got: {raw!r}")
-    return clean
+    path = parts.path or ""
+    if host == "youtu.be":
+        segs = [s for s in path.split("/") if s]
+        if len(segs) == 1 and not path.startswith("//") and "//" not in path:
+            return clean
+        raise ContextDevError(f"Expected a youtu.be/<video_id> URL, got: {raw!r}")
+    if path == "/watch":
+        qs = urllib.parse.parse_qs(parts.query)
+        if qs.get("v") and qs["v"][0].strip():
+            return clean
+        raise ContextDevError(f"Expected a YouTube /watch?v=<id> URL, got: {raw!r}")
+    if re.match(r"\A/(?:shorts|live|embed)/[^/]+/?\Z", path):
+        return clean
+    raise ContextDevError(f"Expected a YouTube video, Short, Live, or embed URL, got: {raw!r}")
+
+
+_MD_SPECIAL_RE = re.compile(r"([\\`*_~\[\]()#!|])")
 
 
 def _safe_md_inline(text: Any) -> str:
-    return html.escape(str(text or "").replace("\r", " ").replace("\n", " ").strip(), quote=False)
+    flat = str(text or "").replace("\r", " ").replace("\n", " ").strip()
+    escaped_html = html.escape(flat, quote=False)
+    return _MD_SPECIAL_RE.sub(r"\\\1", escaped_html)
+
+
+def _safe_md_url(raw_url: Any) -> str:
+    s = str(raw_url or "").strip()
+    try:
+        clean = validate_public_url(s)
+    except ContextDevError:
+        return ""
+    return (
+        clean.replace(" ", "%20")
+        .replace("(", "%28")
+        .replace(")", "%29")
+        .replace("<", "%3C")
+        .replace(">", "%3E")
+    )
+
+
+def _safe_md_fenced(text: Any) -> str:
+    body = str(text or "").replace("\r\n", "\n").replace("\r", "\n").replace("~~~~", "~~~ ~")
+    return f"~~~~text\n{body}\n~~~~"
 
 
 def run_newsletter_engine(
@@ -102,7 +140,7 @@ def run_newsletter_engine(
     if len(clean_topic) < 2 or len(clean_topic) > 1000:
         raise ContextDevError("topic must be between 2 and 1,000 characters.")
     sub = _normalize_subreddit(subreddit)
-    clean_yt = _validate_youtube_url(youtube_url) if youtube_url else None
+    clean_yt = _validate_youtube_url(youtube_url) if youtube_url is not None else None
     if news_limit < 1 or news_limit > 50:
         raise ContextDevError("news_limit must be between 1 and 50.")
     if reddit_limit < 1 or reddit_limit > 100:
@@ -142,6 +180,9 @@ def run_newsletter_engine(
         msg = (r_parsed or {}).get("message") if isinstance(r_parsed, dict) else "Reddit subreddit parse failed"
         raise ContextDevError(f"Reddit parse failed ({err_code or 'PARSE_ERROR'}): {msg}", error_code=err_code)
     r_data = r_parsed["data"]
+    raw_posts = r_data.get("posts")
+    if not isinstance(raw_posts, list):
+        raise ContextDevError("Reddit parse response was missing a valid 'posts' list.")
     reddit_posts = [
         {
             "title": p.get("title") or "",
@@ -149,7 +190,7 @@ def run_newsletter_engine(
             "num_comments": p.get("num_comments"),
             "url": p.get("permalink") or p.get("url") or "",
         }
-        for p in ((r_data or {}).get("posts") or [])[:reddit_limit]
+        for p in raw_posts[:reddit_limit]
         if isinstance(p, dict)
     ]
 
@@ -187,12 +228,18 @@ def run_newsletter_engine(
             "## Top Industry News",
         ]
         for a in news_items:
-            lines.append(f"- [{_safe_md_inline(a['title'])}]({a['url']}) ({_safe_md_inline(a['source'])})")
+            u = _safe_md_url(a["url"])
+            title_s = _safe_md_inline(a["title"])
+            src_s = _safe_md_inline(a["source"])
+            lines.append(f"- [{title_s}]({u}) ({src_s})" if u else f"- {title_s} ({src_s})")
         lines.extend(["", f"## Community Pulse (r/{sub})"])
         for p in reddit_posts:
-            lines.append(f"- [{_safe_md_inline(p['title'])}]({p['url']}) ({p.get('score')} pts, {p.get('num_comments')} comments)")
+            u = _safe_md_url(p["url"])
+            title_s = _safe_md_inline(p["title"])
+            meta = f"({_safe_md_inline(p.get('score'))} pts, {_safe_md_inline(p.get('num_comments'))} comments)"
+            lines.append(f"- [{title_s}]({u}) {meta}" if u else f"- {title_s} {meta}")
         if yt_excerpt:
-            lines.extend(["", "## Featured Video Notes", "", yt_excerpt])
+            lines.extend(["", "## Featured Video Notes", "", _safe_md_fenced(yt_excerpt)])
         atomic_write_text(out_md, "\n".join(lines) + "\n")
     return result
 
@@ -215,7 +262,7 @@ def run_guest_prep(
         if not _DOMAIN_RE.match(d) or len(d) > 253:
             raise ContextDevError(f"Invalid company_domain: {company_domain!r}")
         clean_domain = d
-    clean_yt = _validate_youtube_url(youtube_url) if youtube_url else None
+    clean_yt = _validate_youtube_url(youtube_url) if youtube_url is not None else None
 
     s_resp = client.request_json(
         "POST",
@@ -298,11 +345,14 @@ def run_guest_prep(
             )
         lines.append("## Recent Talks & Interviews")
         for a in appearances:
-            lines.append(f"- [{_safe_md_inline(a['title'])}]({a['url']}) - {_safe_md_inline(a['description'])[:180]}")
+            u = _safe_md_url(a["url"])
+            t_s = _safe_md_inline(a["title"])
+            d_s = _safe_md_inline(a["description"])[:180]
+            lines.append(f"- [{t_s}]({u}) - {d_s}" if u else f"- {t_s} - {d_s}")
         if yt_highlights:
             lines.extend(["", "## Past Video Highlights", ""])
             for h in yt_highlights:
-                lines.append(h)
+                lines.append(_safe_md_fenced(h))
                 lines.append("")
         atomic_write_text(out_md, "\n".join(lines) + "\n")
     return result
@@ -322,7 +372,8 @@ def run_question_bank(
     sub = _normalize_subreddit(subreddit)
     clean_tag: str | None = None
     if tiktok_tag is not None:
-        t = _reject_newlines(tiktok_tag, "tiktok_tag").lstrip("#")
+        raw_t = _reject_newlines(tiktok_tag, "tiktok_tag")
+        t = raw_t[1:] if raw_t.startswith("#") else raw_t
         if not _HASHTAG_RE.match(t):
             raise ContextDevError(f"Invalid tiktok_tag: {tiktok_tag!r}")
         clean_tag = t
@@ -345,7 +396,10 @@ def run_question_bank(
         msg = (r_parsed or {}).get("message") if isinstance(r_parsed, dict) else "Reddit subreddit parse failed"
         raise ContextDevError(f"Reddit parse failed ({err_code or 'PARSE_ERROR'}): {msg}", error_code=err_code)
     r_data = r_parsed["data"]
-    posts = [p for p in ((r_data or {}).get("posts") or []) if isinstance(p, dict)]
+    raw_posts = r_data.get("posts")
+    if not isinstance(raw_posts, list):
+        raise ContextDevError("Reddit parse response was missing a valid 'posts' list.")
+    posts = [p for p in raw_posts if isinstance(p, dict)]
 
     questions: list[dict[str, Any]] = []
     for p in posts:
@@ -378,7 +432,15 @@ def run_question_bank(
             msg = (t_parsed or {}).get("message") if isinstance(t_parsed, dict) else "TikTok feed parse failed"
             raise ContextDevError(f"TikTok parse failed ({err_code or 'PARSE_ERROR'}): {msg}", error_code=err_code)
         t_data = t_parsed.get("data")
-        videos = t_data if isinstance(t_data, list) else ((t_data or {}).get("videos") or (t_data or {}).get("items") or [])
+        if isinstance(t_data, list):
+            videos = t_data
+        elif isinstance(t_data, dict):
+            raw_v = t_data.get("videos") if "videos" in t_data else t_data.get("items")
+            if not isinstance(raw_v, list):
+                raise ContextDevError("TikTok feed response was missing a valid videos list.")
+            videos = raw_v
+        else:
+            raise ContextDevError("TikTok feed response returned malformed data.")
         for v in videos:
             if not isinstance(v, dict):
                 continue
@@ -410,7 +472,9 @@ def run_question_bank(
             "",
         ]
         for q in questions[:40]:
-            lines.append(f"- `[{q['platform']}]` **{_safe_md_inline(q['question'])}** ({q['engagement']})")
+            lines.append(
+                f"- `[{q['platform']}]` **{_safe_md_inline(q['question'])}** ({_safe_md_inline(q['engagement'])})"
+            )
         atomic_write_text(out_md, "\n".join(lines) + "\n")
 
     return {
@@ -441,7 +505,7 @@ def run_sponsor_card(
     cid = _reject_newlines(public_client_id, "public_client_id")
     if not _CLIENT_ID_RE.match(cid):
         raise ContextDevError("public_client_id must contain only letters, digits, hyphens, or underscores (1-120 chars).")
-    target_cta = validate_public_url(_reject_newlines(cta_url, "cta_url")) if cta_url else f"https://{d}"
+    target_cta = validate_public_url(_reject_newlines(cta_url, "cta_url")) if cta_url is not None else f"https://{d}"
 
     resp = client.request_json(
         "POST",
@@ -477,8 +541,9 @@ def run_sponsor_card(
     if out_html is not None:
         atomic_write_text(out_html, card_html)
     if out_md is not None:
+        safe_cta = _safe_md_url(target_cta)
         md = (
-            f"### Sponsored by [{_safe_md_inline(title)}]({html.escape(target_cta, quote=False)})\n\n"
+            f"### Sponsored by [{_safe_md_inline(title)}]({safe_cta})\n\n"
             f"{_safe_md_inline(description)}\n\n"
             f"- **Accent:** `{accent}`\n"
             f"- **Logo Link:** `{logo_link}`\n"
@@ -535,8 +600,8 @@ def run_tutorial_check(
                 note="tutorial-check highlights",
             )
             hwrap = resp.get("highlights") if isinstance(resp, dict) else None
-            if isinstance(hwrap, dict) and hwrap.get("success"):
-                evidence = [str(p) for p in (hwrap.get("data") or []) if isinstance(p, str)]
+            if isinstance(hwrap, dict) and hwrap.get("success") and isinstance(hwrap.get("data"), list):
+                evidence = [p.strip() for p in hwrap["data"] if isinstance(p, str) and p.strip()]
                 has_ev = len(evidence) > 0
                 if has_ev:
                     supported += 1
@@ -560,7 +625,7 @@ def run_tutorial_check(
         atomic_write_text(out_json, json.dumps(result, indent=2, ensure_ascii=False) + "\n")
     if out_md is not None:
         lines = [
-            f"# Tutorial Fact-Check: {clean_url}",
+            f"# Tutorial Fact-Check: {_safe_md_url(clean_url) or _safe_md_inline(clean_url)}",
             "",
             f"- **Claims checked:** {len(clean_claims)} | **With evidence:** {supported} | **Errors:** {failed} | **Credits used:** `{client.ledger.total_credits}`",
             "",
@@ -569,7 +634,8 @@ def run_tutorial_check(
             badge = "EVIDENCE FOUND" if chk["evidence_found"] else "REVIEW NEEDED"
             lines.append(f"## {idx}. [{badge}] {_safe_md_inline(chk['claim'])}")
             for ev in chk.get("evidence") or []:
-                lines.append(f"> {ev.replace(chr(10), ' ')[:400]}")
+                lines.append(_safe_md_fenced(ev[:400]))
+                lines.append("")
             if chk.get("error"):
                 lines.append(f"*Error: {_safe_md_inline(chk['error'])}*")
             lines.append("")

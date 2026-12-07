@@ -378,11 +378,12 @@ def _build_parser() -> argparse.ArgumentParser:
     p_pf.add_argument("--out-csv", default=None, help="Optional CSV output path.")
     p_pf.add_argument("--out-json", default=None, help="Optional JSON output path.")
 
-    p_sg = sub.add_parser("styleguide-kit", help="[Suite 6] Extract website design tokens via /v1/web/styleguide (10 cr) -> tokens.css.")
+    p_sg = sub.add_parser("styleguide-kit", help="[Suite 6] Extract website design tokens via /v1/web/styleguide (10 cr) -> tokens.css / DESIGN.md.")
     p_sg.add_argument("--domain", required=True, help="Website domain or URL, e.g. context.dev.")
     p_sg.add_argument("--color-scheme", choices=["light", "dark"], default="light", help="Color scheme (default: light).")
     p_sg.add_argument("--zdr", action="store_true", help="Request Zero Data Retention.")
     p_sg.add_argument("--out-css", default=None, help="Write tokens.css to file (otherwise prints CSS to stdout).")
+    p_sg.add_argument("--out-design-md", default=None, help="Optional DESIGN.md output path for coding agents.")
     p_sg.add_argument("--out-json", default=None, help="Optional full styleguide JSON output path.")
 
     # Suite 7: Designers, Frontend & Visual QA
@@ -582,6 +583,7 @@ def _validate_cli_output_paths(args: argparse.Namespace) -> None:
         ("out_json", "--out-json"),
         ("out_csv", "--out-csv"),
         ("out_css", "--out-css"),
+        ("out_design_md", "--out-design-md"),
         ("out_html", "--out-html"),
         ("state_file", "--state-file"),
     )
@@ -599,7 +601,18 @@ def _validate_cli_output_paths(args: argparse.Namespace) -> None:
     )
     extra_outputs: list[tuple[str, str | Path | None]] = [(flag, getattr(args, attr, None)) for attr, flag in output_attrs]
     if args.command == "kb-sync" and getattr(args, "out_dir", None):
-        extra_outputs.append(("--out-dir manifest", Path(args.out_dir) / "SYNC_MANIFEST.json"))
+        out_dir_raw = str(args.out_dir)
+        if not out_dir_raw.strip():
+            raise ContextDevError("--out-dir must not be empty.")
+        out_dir_resolved = Path(out_dir_raw).resolve()
+        extra_outputs.append(("--out-dir manifest", Path(out_dir_raw) / "SYNC_MANIFEST.json"))
+        for check_attr, check_flag in (("receipt", "--receipt"), ("key_file", "--key-file")):
+            c_val = getattr(args, check_attr, None)
+            if not c_val:
+                continue
+            p_chk = Path(str(c_val)).expanduser().resolve() if check_flag == "--key-file" else Path(str(c_val)).resolve()
+            if p_chk == out_dir_resolved or out_dir_resolved in p_chk.parents:
+                raise ContextDevError(f"{check_flag} must not reside inside kb-sync --out-dir: {c_val}")
     validate_output_paths(
         *extra_outputs,
         input_pairs=tuple((flag, getattr(args, attr, None)) for attr, flag in input_attrs),
@@ -968,9 +981,10 @@ def main(argv: list[str] | None = None) -> int:
                 color_scheme=args.color_scheme,
                 zdr=args.zdr,
                 out_css=args.out_css,
+                out_design_md=args.out_design_md,
                 out_json=args.out_json,
             )
-            if args.out_css is None:
+            if args.out_css is None and args.out_design_md is None:
                 print(result["tokens_css"], end="")
                 if args.receipt:
                     client.ledger.save(args.receipt)

@@ -178,6 +178,12 @@ def validate_output_paths(
         for in_label, in_path in resolved_inputs:
             if p == in_path:
                 raise ContextDevError(f"{label} must not overwrite input path {in_label}: {raw}")
+            if p.exists() and in_path.exists():
+                try:
+                    if os.path.samefile(p, in_path):
+                        raise ContextDevError(f"{label} resolves to the same file (hard link) as input {in_label}: {raw}")
+                except OSError:
+                    pass
         for prev_label, prev_path in resolved_items:
             if p == prev_path:
                 raise ContextDevError(f"{prev_label} and {label} must resolve to different file paths.")
@@ -351,9 +357,7 @@ class ReceiptLedger:
         }
 
     def save(self, path: str | Path) -> None:
-        target = Path(path)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(json.dumps(self.to_dict(), indent=2) + "\n", encoding="utf-8")
+        atomic_write_text(path, json.dumps(self.to_dict(), indent=2) + "\n")
 
 
 class ContextDevClient:

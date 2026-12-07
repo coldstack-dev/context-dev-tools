@@ -35,6 +35,11 @@ class _MockSuite910API(http.server.BaseHTTPRequestHandler):
     request_count: int = 0
     fail_reader: bool = False
     fail_keyless_scrape: bool = False
+    empty_markdown: bool = False
+    whitespace_highlights: bool = False
+    malformed_highlights: bool = False
+    malformed_reddit_posts: bool = False
+    malformed_tiktok_data: bool = False
 
     def log_message(self, format: str, *args: object) -> None:  # noqa: A002
         return
@@ -94,11 +99,17 @@ class _MockSuite910API(http.server.BaseHTTPRequestHandler):
                 return
             fmts = body.get("formats") or {}
             if fmts.get("highlights"):
+                if _MockSuite910API.malformed_highlights:
+                    self._send(200, {"highlights": {"requested": True, "success": True, "data": "not-a-list"}}, credits=2)
+                    return
+                hl_data = ["   \n\t  "] if _MockSuite910API.whitespace_highlights else [
+                    "[Free Plan] 1,000 renewing monthly credits."
+                ]
                 resp_obj: dict = {
                     "highlights": {
                         "requested": True,
                         "success": True,
-                        "data": ["[Free Plan] 1,000 renewing monthly credits."],
+                        "data": hl_data,
                     }
                 }
                 if fmts.get("markdown"):
@@ -108,54 +119,37 @@ class _MockSuite910API(http.server.BaseHTTPRequestHandler):
             if fmts.get("parse"):
                 parser = (body.get("parseParams") or {}).get("parser")
                 if parser == "reddit-subreddit":
-                    self._send(
-                        200,
+                    posts_val: object = "not-a-list" if _MockSuite910API.malformed_reddit_posts else [
                         {
-                            "parsed": {
-                                "success": True,
-                                "data": {
-                                    "posts": [
-                                        {
-                                            "title": "  \n=How do you handle rate limits?",
-                                            "score": 140,
-                                            "num_comments": 22,
-                                            "permalink": "https://www.reddit.com/r/python/comments/1/test/",
-                                        },
-                                        {
-                                            "title": "Released v2.0 today",
-                                            "score": 80,
-                                            "num_comments": 5,
-                                            "permalink": "https://www.reddit.com/r/python/comments/2/rel/",
-                                        },
-                                    ]
-                                },
-                            }
+                            "title": "  \n=How do you handle rate limits?",
+                            "score": 140,
+                            "num_comments": 22,
+                            "permalink": "https://www.reddit.com/r/python/comments/1/test/",
                         },
-                        credits=1,
-                    )
+                        {
+                            "title": "Released v2.0 today",
+                            "score": 80,
+                            "num_comments": 5,
+                            "permalink": "https://www.reddit.com/r/python/comments/2/rel/",
+                        },
+                    ]
+                    self._send(200, {"parsed": {"success": True, "data": {"posts": posts_val}}}, credits=1)
                     return
                 if parser == "tiktok-feed":
-                    self._send(
-                        200,
+                    tt_val: object = {"videos": "bad"} if _MockSuite910API.malformed_tiktok_data else [
                         {
-                            "parsed": {
-                                "success": True,
-                                "data": [
-                                    {
-                                        "description": "Why does nobody use stdlib anymore?",
-                                        "play_count": 5000,
-                                        "url": "https://www.tiktok.com/@demo/video/1",
-                                    }
-                                ],
-                            }
-                        },
-                        credits=1,
-                    )
+                            "description": "Why does nobody use stdlib anymore?",
+                            "play_count": 5000,
+                            "url": "https://www.tiktok.com/@demo/video/1",
+                        }
+                    ]
+                    self._send(200, {"parsed": {"success": True, "data": tt_val}}, credits=1)
                     return
             if fmts.get("markdown"):
+                md_val = "   " if _MockSuite910API.empty_markdown else "# Synced Doc\n\nClean text.\n"
                 self._send(
                     200,
-                    {"markdown": {"requested": True, "success": True, "data": "# Synced Doc\n\nClean text.\n"}},
+                    {"markdown": {"requested": True, "success": True, "data": md_val}},
                     credits=0 if not has_auth else 1,
                 )
                 return
@@ -229,6 +223,11 @@ class TestSuites9And10(unittest.TestCase):
         _MockSuite910API.request_count = 0
         _MockSuite910API.fail_reader = False
         _MockSuite910API.fail_keyless_scrape = False
+        _MockSuite910API.empty_markdown = False
+        _MockSuite910API.whitespace_highlights = False
+        _MockSuite910API.malformed_highlights = False
+        _MockSuite910API.malformed_reddit_posts = False
+        _MockSuite910API.malformed_tiktok_data = False
 
     def _client(self, *, api_key: str | None = "test-key-value") -> ContextDevClient:
         base = f"http://localhost:{self.port}"
@@ -418,6 +417,103 @@ class TestSuites9And10(unittest.TestCase):
                 tokens = shlex.split(run["command"])
                 self.assertEqual(tokens[0], "ctx-tools")
                 parser.parse_args(tokens[1:])
+
+    def test_regression_audit_round1_suites_9_10_and_design_md(self) -> None:
+        from context_dev_tools.suite_06_brand import _emit_design_md
+        from context_dev_tools.suite_10_creators import _safe_md_inline
+
+        c = self._client()
+        with tempfile.TemporaryDirectory() as tmp:
+            # 1. kb-sync rejects --receipt inside --out-dir upfront with 0 requests
+            kb_dir = Path(tmp) / "kb_out"
+            rec_inside = kb_dir / "receipt.json"
+            err = io.StringIO()
+            with redirect_stderr(err):
+                rc = cli_main(
+                    ["--receipt", str(rec_inside), "kb-sync", "--url", "https://docs.example.com", "--out-dir", str(kb_dir)]
+                )
+            self.assertEqual(rc, 2)
+            self.assertIn("must not reside inside kb-sync --out-dir", err.getvalue())
+
+            # 2. Hard-linked input file vs --receipt rejected upfront (and save is atomic)
+            claims_orig = Path(tmp) / "claims.txt"
+            claims_orig.write_text("Claim one\n", encoding="utf-8")
+            if hasattr(os, "link"):
+                hard_link = Path(tmp) / "receipt_hardlink.json"
+                os.link(claims_orig, hard_link)
+                err_hl = io.StringIO()
+                with redirect_stderr(err_hl):
+                    rc_hl = cli_main(
+                        [
+                            "--receipt",
+                            str(hard_link),
+                            "tutorial-check",
+                            "--docs-url",
+                            "https://docs.context.dev/account/credits",
+                            "--claims-file",
+                            str(claims_orig),
+                        ]
+                    )
+                self.assertEqual(rc_hl, 2)
+                self.assertIn("hard link", err_hl.getvalue())
+
+            # 3. Markdown inline escaper escapes Markdown delimiters as well as HTML
+            escaped = _safe_md_inline("[click](https://evil.example) *bold* `code` <b>x</b>")
+            self.assertIn(r"\[click\]\(https://evil.example\)", escaped)
+            self.assertIn("&lt;b&gt;", escaped)
+
+            # 4. Creator input validation rejects YouTube channel/playlist, empty flags, and double-hash tags with 0 requests
+            with self.assertRaises(ContextDevError):
+                run_newsletter_engine(c, topic="ai", subreddit="python", youtube_url="https://www.youtube.com/@handle")
+            with self.assertRaises(ContextDevError):
+                run_newsletter_engine(c, topic="ai", subreddit="python", youtube_url="https://www.youtube.com/playlist?list=123")
+            with self.assertRaises(ContextDevError):
+                run_newsletter_engine(c, topic="ai", subreddit="python", youtube_url="")
+            with self.assertRaises(ContextDevError):
+                run_guest_prep(c, guest_name="Jane", youtube_url="")
+            with self.assertRaises(ContextDevError):
+                run_question_bank(c, subreddit="python", tiktok_tag="##doublehash")
+            with self.assertRaises(ContextDevError):
+                run_sponsor_card(c, domain="context.dev", cta_url="")
+            self.assertEqual(_MockSuite910API.request_count, 0)
+
+            # 5. Malformed responses & whitespace-only highlights handled honestly
+            _MockSuite910API.empty_markdown = True
+            r_empty_kb = run_kb_sync(c, start_url="https://docs.example.com", out_dir=Path(tmp) / "kb_empty", max_new_pages=1)
+            self.assertEqual(r_empty_kb["pages_synced"], 0)
+            self.assertEqual(r_empty_kb["pages_failed"], 1)
+
+            _MockSuite910API.whitespace_highlights = True
+            r_ws = run_tutorial_check(c, docs_url="https://docs.example.com", claims=["Claim?"])
+            self.assertEqual(r_ws["claims_with_evidence"], 0)
+
+            _MockSuite910API.whitespace_highlights = False
+            _MockSuite910API.malformed_highlights = True
+            r_bad_hl = run_tutorial_check(c, docs_url="https://docs.example.com", claims=["Claim?"])
+            self.assertEqual(r_bad_hl["claims_failed"], 1)
+
+            _MockSuite910API.malformed_reddit_posts = True
+            with self.assertRaises(ContextDevError):
+                run_question_bank(c, subreddit="python")
+            _MockSuite910API.malformed_reddit_posts = False
+            _MockSuite910API.malformed_tiktok_data = True
+            with self.assertRaises(ContextDevError):
+                run_question_bank(c, subreddit="python", tiktok_tag="#python")
+
+            # DESIGN.md generator output check
+            dmd = _emit_design_md(
+                "stripe.com",
+                "light",
+                {
+                    "colors": {"accent": "#533afd"},
+                    "typography": {"headings": {"h1": {"fontFamily": "sohne-var", "fontSize": "48px", "lineHeight": "55px"}}},
+                    "elementSpacing": {"md": "30px"},
+                },
+                [{"family": "sohne-var"}],
+            )
+            self.assertIn("# DESIGN.md (stripe.com - light mode)", dmd)
+            self.assertIn("`accent`: `#533afd`", dmd)
+            self.assertIn("`h1`: family `sohne-var`", dmd)
 
 
 if __name__ == "__main__":

@@ -364,10 +364,30 @@ def run_kb_sync(
     target_dir.mkdir(parents=True, exist_ok=True)
     target_resolved = target_dir.resolve()
 
+    # Preflight ALL deterministic destination paths BEFORE spending credits on page scrapes
+    planned_targets: list[tuple[str, str, Path]] = []
+    used_names: set[str] = set()
+    for page_url in to_fetch:
+        parsed_u = urllib.parse.urlsplit(page_url)
+        stem = safe_slug(f"{parsed_u.hostname or 'page'}-{parsed_u.path.strip('/') or 'index'}")[:80]
+        h8 = hashlib.sha256(page_url.encode("utf-8")).hexdigest()[:8]
+        fname = f"{stem}-{h8}.md"
+        suffix = 2
+        while fname in used_names:
+            fname = f"{stem}-{h8}-{suffix}.md"
+            suffix += 1
+        used_names.add(fname)
+        dest = (target_dir / fname).resolve()
+        if target_resolved not in dest.parents:
+            raise ContextDevError(f"Refused unsafe path outside out_dir: {dest}")
+        if dest.exists() and dest.is_dir():
+            raise ContextDevError(f"Sync destination conflicts with existing directory: {dest}")
+        planned_targets.append((page_url, fname, dest))
+
     synced = 0
     failed = 0
     updated_pages = dict(existing_manifest)
-    for idx, page_url in enumerate(to_fetch, 1):
+    for page_url, fname, dest in planned_targets:
         body: dict[str, Any] = {"url": page_url, "formats": {"markdown": True}}
         if zdr:
             body["zdr"] = "enabled"
@@ -377,20 +397,16 @@ def run_kb_sync(
             if not isinstance(mwrap, dict) or not mwrap.get("success"):
                 failed += 1
                 continue
-            md_body = str(mwrap.get("data") or "")
-            parsed_u = urllib.parse.urlsplit(page_url)
-            stem = safe_slug(f"{parsed_u.hostname or 'page'}-{parsed_u.path.strip('/') or 'index'}")[:80]
-            h8 = hashlib.sha256(page_url.encode("utf-8")).hexdigest()[:8]
-            fname = f"{stem}-{h8}.md"
-            dest = (target_dir / fname).resolve()
-            if target_resolved not in dest.parents:
-                raise ContextDevError(f"Refused unsafe path outside out_dir: {dest}")
-            sha256 = hashlib.sha256(md_body.encode("utf-8")).hexdigest()
+            raw_md = mwrap.get("data")
+            if not isinstance(raw_md, str) or not raw_md.strip():
+                failed += 1
+                continue
+            sha256 = hashlib.sha256(raw_md.encode("utf-8")).hexdigest()
             frontmatter = f"---\nsource_url: {page_url}\nsha256: {sha256}\n---\n\n"
-            atomic_write_text(dest, frontmatter + md_body)
-            updated_pages[page_url] = {"file": fname, "sha256": sha256, "bytes": len(md_body.encode("utf-8"))}
+            atomic_write_text(dest, frontmatter + raw_md)
+            updated_pages[page_url] = {"file": fname, "sha256": sha256, "bytes": len(raw_md.encode("utf-8"))}
             synced += 1
-        except ContextDevError:
+        except (ContextDevError, OSError):
             failed += 1
 
     atomic_write_text(
