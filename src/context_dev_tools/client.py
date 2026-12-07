@@ -123,19 +123,38 @@ def validate_output_paths(*pairs: tuple[str, str | Path | None]) -> None:
         if raw_str.endswith("/") or (os.sep != "/" and raw_str.endswith(os.sep)):
             raise ContextDevError(f"{label} must be a file path, not a directory path: {raw}")
         raw_path = Path(raw_str)
-        # Walk uncollapsed path components first so `existing_file/../out.json` fails upfront
-        # before Path.resolve() lexically removes `existing_file/..`.
+        # Walk uncollapsed path components first (following directory symlinks before `..` to match POSIX)
+        # so `existing_file/../out.json` and symlinked `../dir/existing_file/../out.json` fail upfront
+        # before Path.resolve() lexically collapses `existing_file/..`.
         cur = Path(raw_path.anchor) if raw_path.is_absolute() else Path.cwd()
         rel_parts = raw_path.parts[1:] if raw_path.is_absolute() else raw_path.parts
         for part in rel_parts[:-1]:
             if part in {"", "."}:
                 continue
             if part == "..":
+                if cur.exists():
+                    if not cur.is_dir():
+                        raise ContextDevError(f"{label} traverses a non-directory path component: {cur}")
+                    cur = cur.resolve()
                 cur = cur.parent
                 continue
             cur = cur / part
-            if cur.exists() and not cur.is_dir():
+            try:
+                st = os.stat(cur)
+            except FileNotFoundError:
+                continue
+            except NotADirectoryError as exc:
+                raise ContextDevError(f"{label} traverses a non-directory path component: {cur}") from exc
+            if not stat.S_ISDIR(st.st_mode):
                 raise ContextDevError(f"{label} traverses a non-directory path component: {cur}")
+        try:
+            parent_st = os.stat(raw_path.parent)
+            if not stat.S_ISDIR(parent_st.st_mode):
+                raise ContextDevError(f"{label} has a non-directory parent path: {raw_path.parent}")
+        except FileNotFoundError:
+            pass
+        except NotADirectoryError as exc:
+            raise ContextDevError(f"{label} has a non-directory parent path: {raw_path.parent}") from exc
         p = raw_path.resolve()
         if p.exists() and p.is_dir():
             raise ContextDevError(f"{label} points to an existing directory, not a file: {raw}")

@@ -729,6 +729,24 @@ class TestSuites5And6(unittest.TestCase):
                 run_maps_reviews(c, url="https://maps.google.com/?cid=1", out_json=dotdot_through_file)
             with self.assertRaises(ContextDevError):
                 run_styleguide_kit(c, domain="context.dev", out_json=dotdot_through_file)
+
+            # Symlinked directory + `..` before traversing an existing file must also fail upfront
+            if hasattr(os, "symlink"):
+                sub_dir = Path(tmp) / "real_sub"
+                sub_dir.mkdir()
+                link_dir = Path(tmp) / "link_sub"
+                os.symlink(sub_dir, link_dir)
+                sym_through_file = str(link_dir) + "/../existing.txt/../data.json"
+                err_buf5 = io.StringIO()
+                with redirect_stderr(err_buf5):
+                    rc5 = cli_main(
+                        ["maps-reviews", "--url", "https://maps.google.com/?cid=1", "--out-json", sym_through_file]
+                    )
+                self.assertEqual(rc5, 2)
+                with self.assertRaises(ContextDevError):
+                    run_maps_reviews(c, url="https://maps.google.com/?cid=1", out_json=sym_through_file)
+                with self.assertRaises(ContextDevError):
+                    run_styleguide_kit(c, domain="context.dev", out_json=sym_through_file)
             self.assertEqual(_MockSuite56API.request_count, 0)
 
         # Every command in committed Suite 5 & Suite 6 receipts parses cleanly in CLI parser
