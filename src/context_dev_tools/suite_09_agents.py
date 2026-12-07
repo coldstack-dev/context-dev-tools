@@ -371,13 +371,11 @@ def run_kb_sync(
     manifest_resolved = manifest_path.resolve()
     planned_targets: list[tuple[str, str, Path]] = []
     used_names: set[str] = set()
-    to_fetch_set = set(to_fetch)
-    seen_resolved: set[Path] = {manifest_resolved}
+    existing_owned: list[tuple[str, Path]] = []
     for prev_url, prev_meta in existing_manifest.items():
-        if prev_url in to_fetch_set:
-            continue
         if isinstance(prev_meta, dict) and isinstance(prev_meta.get("file"), str) and prev_meta["file"]:
-            seen_resolved.add((target_dir / prev_meta["file"]).resolve())
+            existing_owned.append((prev_url, (target_dir / prev_meta["file"]).resolve()))
+    batch_resolved: set[Path] = {manifest_resolved}
     for page_url in to_fetch:
         parsed_u = urllib.parse.urlsplit(page_url)
         stem = safe_slug(f"{parsed_u.hostname or 'page'}-{parsed_u.path.strip('/') or 'index'}")[:80]
@@ -396,17 +394,28 @@ def run_kb_sync(
             raise ContextDevError(f"Refused unsafe path outside out_dir: {dest}")
         if dest.exists() and dest.is_dir():
             raise ContextDevError(f"Sync destination conflicts with existing directory: {dest}")
-        if dest in seen_resolved:
+        if dest in batch_resolved:
             raise ContextDevError(f"Sync destination collides with manifest or another synced page: {dest}")
         if dest.exists():
-            for prev in seen_resolved:
+            for prev in batch_resolved:
                 if prev.exists():
                     try:
                         if os.path.samefile(dest, prev):
                             raise ContextDevError(f"Sync destination aliases manifest or another synced page: {dest}")
                     except OSError:
                         pass
-        seen_resolved.add(dest)
+        for prev_url, prev_path in existing_owned:
+            if prev_url == page_url and dest == prev_path:
+                continue
+            if dest == prev_path:
+                raise ContextDevError(f"Sync destination collides with previously synced page: {dest}")
+            if dest.exists() and prev_path.exists():
+                try:
+                    if os.path.samefile(dest, prev_path):
+                        raise ContextDevError(f"Sync destination aliases previously synced page: {dest}")
+                except OSError:
+                    pass
+        batch_resolved.add(dest)
         planned_targets.append((page_url, fname, dest))
 
     synced = 0

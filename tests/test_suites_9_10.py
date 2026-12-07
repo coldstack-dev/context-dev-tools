@@ -583,6 +583,32 @@ class TestSuites9And10(unittest.TestCase):
                 # Only 1 request (/web/urls map) allowed; 0 page scrapes!
                 self.assertEqual(_MockSuite910API.request_count, before_hl + 1)
 
+                # --force with legacy stored filename for page 1 hard-linked to page 2 planned dest: 0 page scrapes!
+                kb_hl_force = Path(tmp) / "kb_hl_force"
+                kb_hl_force.mkdir()
+                legacy_p1 = kb_hl_force / "legacy-quickstart.md"
+                legacy_p1.write_text("# Old Quickstart\n", encoding="utf-8")
+                (kb_hl_force / "SYNC_MANIFEST.json").write_text(
+                    json.dumps(
+                        {
+                            "start_url": "https://docs.example.com",
+                            "pages": {u1: {"file": "legacy-quickstart.md", "sha256": "abc", "bytes": 17}},
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                f2_force = kb_hl_force / f"{safe_slug('docs.example.com-auth')[:80]}-{hashlib.sha256(u2.encode()).hexdigest()[:8]}.md"
+                os.link(legacy_p1, f2_force)
+                before_hl_force = _MockSuite910API.request_count
+                with self.assertRaises(ContextDevError):
+                    run_kb_sync(c, start_url="https://docs.example.com", out_dir=kb_hl_force, max_new_pages=2, force=True)
+                self.assertEqual(_MockSuite910API.request_count, before_hl_force + 1)
+
+                # Normal --force refresh of a page to its own existing file still succeeds
+                f2.unlink()
+                r_force_ok = run_kb_sync(c, start_url="https://docs.example.com", out_dir=kb_hl, max_new_pages=1, force=True)
+                self.assertEqual(r_force_ok["pages_synced"], 1)
+
             cov_text = (Path(__file__).resolve().parent.parent / "100-USE-CASES-COVERAGE.md").read_text(encoding="utf-8")
             live_rows = sum(1 for ln in cov_text.splitlines() if "| Live |" in ln)
             planned_rows = sum(1 for ln in cov_text.splitlines() if "| Planned |" in ln)
