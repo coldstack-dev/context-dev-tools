@@ -1,0 +1,149 @@
+{
+  "verified_at": "2026-12-07",
+  "suite": "08-research-privacy",
+  "runs": [
+    {
+      "tool": "scholar-brief",
+      "command": "ctx-tools scholar-brief --query 'retrieval augmented generation evaluation' --limit 10 --out-md ./out/scholar.md",
+      "receipt": {
+        "tool": "scholar-brief",
+        "total_calls": 1,
+        "total_credits_used": 1,
+        "total_elapsed_ms": 725,
+        "calls": [
+          {
+            "method": "POST",
+            "endpoint": "/scholar/search",
+            "status": 200,
+            "credits_used": 1,
+            "elapsed_ms": 725,
+            "request_id": "2d275a3e-40f7-4036-996d-7626b28aa916",
+            "note": "scholar/search limit=10"
+          }
+        ]
+      },
+      "papers_found": 10,
+      "has_more": true
+    },
+    {
+      "tool": "entity-news",
+      "command": "ctx-tools entity-news --domain stripe.com --limit 10 --out-md ./out/stripe-news.md",
+      "receipt": {
+        "tool": "entity-news",
+        "total_calls": 1,
+        "total_credits_used": 1,
+        "total_elapsed_ms": 234,
+        "calls": [
+          {
+            "method": "POST",
+            "endpoint": "/news/search",
+            "status": 200,
+            "credits_used": 1,
+            "elapsed_ms": 234,
+            "request_id": "c258ae07-7f36-4686-920c-718ab827bbee",
+            "note": "news/search entity=domain:stripe.com"
+          }
+        ]
+      },
+      "articles_returned": 10,
+      "articles_unique": 10
+    },
+    {
+      "tool": "page-extract",
+      "command": "ctx-tools page-extract --url https://docs.context.dev/account/credits --schema-file ./schema.json --out-json ./out/extracted.json",
+      "receipt": {
+        "tool": "page-extract",
+        "total_calls": 1,
+        "total_credits_used": 5,
+        "total_elapsed_ms": 1200,
+        "calls": [
+          {
+            "method": "POST",
+            "endpoint": "/web/scrape",
+            "status": 200,
+            "credits_used": 5,
+            "elapsed_ms": 1200,
+            "request_id": "2eb5b104-ce89-4e4c-9eb7-aad511fa3d4a",
+            "note": "scrape structured json"
+          }
+        ]
+      },
+      "extracted_data": {
+        "service_name": "Context.dev",
+        "free_monthly_credits": 1000
+      },
+      "is_truncated": false
+    },
+    {
+      "tool": "framework-distill",
+      "command": "ctx-tools framework-distill --topic 'Context.dev web scrape highlights documentation' --question 'How does Context.dev Highlights work and what limits apply?' --max-pages 1",
+      "receipt": {
+        "tool": "framework-distill",
+        "total_calls": 2,
+        "total_credits_used": 3,
+        "total_elapsed_ms": 1407,
+        "calls": [
+          {
+            "method": "POST",
+            "endpoint": "/web/search",
+            "status": 200,
+            "credits_used": 1,
+            "elapsed_ms": 914,
+            "request_id": "f0597a9b-6002-45e0-970a-8386305fb5e9",
+            "note": "framework search Context.dev web scrape highlights docume"
+          },
+          {
+            "method": "POST",
+            "endpoint": "/web/scrape",
+            "status": 200,
+            "credits_used": 2,
+            "elapsed_ms": 493,
+            "request_id": "92348d41-754d-4dc6-b4a7-0dec8787d50f",
+            "note": "scrape highlights distill"
+          }
+        ]
+      },
+      "search_candidates": 9,
+      "pages_distilled": 1,
+      "blocked_urls_count": 0
+    },
+    {
+      "tool": "policy-guard",
+      "mode": "create-policy-dry-run",
+      "command": "ctx-tools policy-guard create-policy --name 'Docs Only' --allow-domain docs.context.dev --allow-domain '*.gov' --dry-run",
+      "receipt": {
+        "tool": "policy-guard",
+        "total_calls": 0,
+        "total_credits_used": 0,
+        "total_elapsed_ms": 0,
+        "calls": []
+      },
+      "dry_run": true
+    },
+    {
+      "tool": "policy-guard",
+      "mode": "allowlisted-scrape",
+      "command": "ctx-tools policy-guard scrape --url https://docs.context.dev/quickstart --allow-domain docs.context.dev --out-md ./out/quickstart.md",
+      "receipt": {
+        "tool": "policy-guard",
+        "total_calls": 1,
+        "total_credits_used": 1,
+        "total_elapsed_ms": 247,
+        "calls": [
+          {
+            "method": "POST",
+            "endpoint": "/web/scrape",
+            "status": 200,
+            "credits_used": 1,
+            "elapsed_ms": 247,
+            "request_id": "69600ab0-9691-4e41-ad32-a8e946bd10c5",
+            "note": "policy-guard scrape"
+          }
+        ]
+      },
+      "host": "docs.context.dev",
+      "markdown_chars": 13557
+    }
+  ],
+  "total_credits_used": 11
+}

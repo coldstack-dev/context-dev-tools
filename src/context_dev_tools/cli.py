@@ -54,6 +54,22 @@ from .suite_06_brand import (
     run_styleguide_kit,
     run_tx_clean,
 )
+from .suite_07_design import (
+    ALLOWED_IMAGE_ENRICH,
+    ALLOWED_SHOT_FORMATS,
+    run_asset_audit,
+    run_brand_kit,
+    run_link_audit,
+    run_theme_diff,
+    run_ui_snap,
+)
+from .suite_08_research import (
+    run_entity_news,
+    run_framework_distill,
+    run_page_extract,
+    run_policy_guard,
+    run_scholar_brief,
+)
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -354,6 +370,92 @@ def _build_parser() -> argparse.ArgumentParser:
     p_sg.add_argument("--out-css", default=None, help="Write tokens.css to file (otherwise prints CSS to stdout).")
     p_sg.add_argument("--out-json", default=None, help="Optional full styleguide JSON output path.")
 
+    # Suite 7: Designers, Frontend & Visual QA
+    p_td = sub.add_parser("theme-diff", help="[Suite 7] Compare light vs. dark mode design tokens (20 cr).")
+    p_td.add_argument("--domain", required=True, help="Website domain or URL, e.g. stripe.com.")
+    p_td.add_argument("--zdr", action="store_true", help="Request Zero Data Retention.")
+    p_td.add_argument("--out-md", default=None, help="Optional Markdown diff report path.")
+    p_td.add_argument("--out-json", default=None, help="Optional JSON diff output path.")
+
+    p_bk = sub.add_parser("brand-kit", help="[Suite 7] Generate client brand brief & HTML email header (10 cr).")
+    p_bk.add_argument("--domain", required=True, help="Company domain, e.g. context.dev.")
+    p_bk.add_argument("--zdr", action="store_true", help="Request Zero Data Retention.")
+    p_bk.add_argument("--out-md", default=None, help="Optional Markdown brand brief path.")
+    p_bk.add_argument("--out-html", default=None, help="Optional starter HTML email header path.")
+    p_bk.add_argument("--out-json", default=None, help="Optional JSON output path.")
+
+    p_us = sub.add_parser("ui-snap", help="[Suite 7] Capture viewport, full-page, or element screenshot (1 cr; 2 cr w/ actions).")
+    p_us.add_argument("--url", required=True, help="Public page URL to capture.")
+    p_us.add_argument("--out", required=True, help="Output image file path (png/jpeg/webp).")
+    p_us.add_argument("--full-page", action="store_true", help="Capture full scrollable page instead of viewport.")
+    p_us.add_argument("--selector", default=None, help="Capture a single visible element matching this CSS selector.")
+    p_us.add_argument("--format", dest="img_format", choices=sorted(ALLOWED_SHOT_FORMATS), default="png", help="Image format.")
+    p_us.add_argument("--actions-file", default=None, help="Optional JSON file with 1-5 sharedParams.actions (paid plan).")
+    p_us.add_argument("--zdr", action="store_true", help="Request Zero Data Retention.")
+
+    p_aa = sub.add_parser("asset-audit", help="[Suite 7] Audit page images, alt coverage & dimensions (1 cr).")
+    p_aa.add_argument("--url", required=True, help="Public page URL to audit.")
+    p_aa.add_argument("--enrich", action="append", choices=sorted(ALLOWED_IMAGE_ENRICH), default=None, help="Optional enrichment.")
+    p_aa.add_argument("--dedupe-visual", action="store_true", help="Deduplicate visually identical images.")
+    p_aa.add_argument("--zdr", action="store_true", help="Request Zero Data Retention.")
+    p_aa.add_argument("--out-csv", default=None, help="Optional CSV output path.")
+    p_aa.add_argument("--out-json", default=None, help="Optional JSON output path.")
+
+    p_la = sub.add_parser("link-audit", help="[Suite 7] Audit internal/external page links & missing labels (1 cr).")
+    p_la.add_argument("--url", required=True, help="Public page URL to audit.")
+    p_la.add_argument("--zdr", action="store_true", help="Request Zero Data Retention.")
+    p_la.add_argument("--out-csv", default=None, help="Optional CSV output path.")
+    p_la.add_argument("--out-md", default=None, help="Optional Markdown report path.")
+
+    # Suite 8: Researchers, Analysts & Privacy
+    p_sb = sub.add_parser("scholar-brief", help="[Suite 8] Search arXiv & Europe PMC papers with full-text links (1 cr/10).")
+    p_sb.add_argument("--query", required=True, help="Research query or arxiv:/pmcid:/pmid:/doi: ID.")
+    p_sb.add_argument("--sort", choices=["relevance", "date_desc"], default="relevance", help="Sort order.")
+    p_sb.add_argument("--limit", type=int, default=10, help="Number of papers (1-250, default: 10).")
+    p_sb.add_argument("--from-date", default=None, help="Inclusive start date (YYYY-MM-DD UTC).")
+    p_sb.add_argument("--to-date", default=None, help="Inclusive end date (YYYY-MM-DD UTC).")
+    p_sb.add_argument("--out-md", default=None, help="Optional Markdown brief path.")
+    p_sb.add_argument("--out-json", default=None, help="Optional JSON output path.")
+
+    p_en = sub.add_parser("entity-news", help="[Suite 8] Track company news by domain, ticker, name, or ISIN (1 cr/10).")
+    p_en.add_argument("--domain", default=None, help="Company domain, e.g. stripe.com.")
+    p_en.add_argument("--ticker", default=None, help="Stock ticker, e.g. AAPL.")
+    p_en.add_argument("--exchange", default=None, help="Optional stock exchange for --ticker.")
+    p_en.add_argument("--name", default=None, help="Company name.")
+    p_en.add_argument("--isin", default=None, help="12-character ISIN.")
+    p_en.add_argument("--limit", type=int, default=10, help="Max articles to fetch (1-100, default: 10).")
+    p_en.add_argument("--no-dedupe-stories", action="store_true", help="Keep syndicated duplicate story_id copies.")
+    p_en.add_argument("--out-md", default=None, help="Optional Markdown briefing path.")
+    p_en.add_argument("--out-json", default=None, help="Optional JSON output path.")
+
+    p_pe = sub.add_parser("page-extract", help="[Suite 8] Extract structured facts into a strict JSON Schema (5 cr).")
+    p_pe.add_argument("--url", required=True, help="Public page URL to extract from.")
+    p_pe.add_argument("--schema-file", required=True, help="Path to JSON Schema file (top-level type: object, <=50 KB).")
+    p_pe.add_argument("--instructions", default=None, help="Optional extraction instructions (<=2,000 chars).")
+    p_pe.add_argument("--zdr", action="store_true", help="Request Zero Data Retention.")
+    p_pe.add_argument("--out-json", default=None, help="Optional JSON output path.")
+
+    p_fd = sub.add_parser("framework-distill", help="[Suite 8] Public-web Highlights distiller with hard piracy blocklist.")
+    p_fd.add_argument("--topic", required=True, help="Search topic or book/framework query.")
+    p_fd.add_argument("--question", required=True, help="Focused question for Highlights extraction.")
+    p_fd.add_argument("--max-pages", type=int, default=2, help="Clean pages to distill (1-5, default: 2).")
+    p_fd.add_argument("--max-chars", type=int, default=2500, help="Max Highlight chars per page (100-20000).")
+    p_fd.add_argument("--block-domain", action="append", default=None, help="Additional domain to block (repeatable).")
+    p_fd.add_argument("--out-md", default=None, help="Optional Markdown digest path.")
+    p_fd.add_argument("--out-json", default=None, help="Optional JSON output path.")
+
+    p_pg = sub.add_parser("policy-guard", help="[Suite 8] Domain allowlist/blocklist + ZDR scrape & Access Policy builder.")
+    p_pg.add_argument("action", choices=["scrape", "create-policy", "list-policies"])
+    p_pg.add_argument("--url", default=None, help="Target URL (for scrape).")
+    p_pg.add_argument("--name", default=None, help="Policy display name (for create-policy).")
+    p_pg.add_argument("--allow-domain", action="append", default=None, help="Allowed domain or *.tld rule (repeatable).")
+    p_pg.add_argument("--block-domain", action="append", default=None, help="Blocked domain or *.tld rule (repeatable).")
+    p_pg.add_argument("--policy-id", action="append", default=None, help="Server-side Access Policy ID pol_... (repeatable).")
+    p_pg.add_argument("--applies-to", choices=["request", "api_keys", "organization"], default="request")
+    p_pg.add_argument("--zdr", action="store_true", help="Enable Zero Data Retention and verify X-Context-ZDR: true.")
+    p_pg.add_argument("--dry-run", action="store_true", help="Validate & preview request without calling API (0 cr).")
+    p_pg.add_argument("--out-md", default=None, help="Write Markdown output to file (for scrape).")
+
     return parser
 
 
@@ -368,6 +470,8 @@ def _needs_key(args: argparse.Namespace) -> bool:
         return False
     if args.command == "logo-embed" and not args.search and not args.resolve_ticker:
         return False
+    if args.command == "policy-guard" and args.dry_run and args.action in {"create-policy", "scrape"}:
+        return False
     return True
 
 
@@ -379,9 +483,24 @@ def _validate_cli_output_paths(args: argparse.Namespace) -> None:
         ("out_json", "--out-json"),
         ("out_csv", "--out-csv"),
         ("out_css", "--out-css"),
+        ("out_html", "--out-html"),
         ("state_file", "--state-file"),
     )
-    validate_output_paths(*((flag, getattr(args, attr, None)) for attr, flag in output_attrs))
+    input_attrs = (
+        ("key_file", "--key-file"),
+        ("schema_file", "--schema-file"),
+        ("actions_file", "--actions-file"),
+        ("format_file", "--format-file"),
+        ("urls_file", "--urls-file"),
+        ("queries_file", "--queries-file"),
+        ("body_file", "--body-file"),
+        ("secret_file", "--secret-file"),
+        ("file", "file"),
+    )
+    validate_output_paths(
+        *((flag, getattr(args, attr, None)) for attr, flag in output_attrs),
+        input_pairs=tuple((flag, getattr(args, attr, None)) for attr, flag in input_attrs),
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -754,6 +873,131 @@ def main(argv: list[str] | None = None) -> int:
                     client.ledger.save(args.receipt)
                 return 0
             result = {k: v for k, v in result.items() if k != "tokens_css"}
+        elif args.command == "theme-diff":
+            result = run_theme_diff(
+                client,
+                domain=args.domain,
+                zdr=args.zdr,
+                out_md=args.out_md,
+                out_json=args.out_json,
+            )
+        elif args.command == "brand-kit":
+            result = run_brand_kit(
+                client,
+                domain=args.domain,
+                zdr=args.zdr,
+                out_md=args.out_md,
+                out_html=args.out_html,
+                out_json=args.out_json,
+            )
+        elif args.command == "ui-snap":
+            actions = None
+            if args.actions_file is not None:
+                try:
+                    loaded_actions = json.loads(Path(args.actions_file).read_text(encoding="utf-8"))
+                except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+                    raise ContextDevError(f"Failed to read JSON --actions-file: {exc}") from exc
+                if not isinstance(loaded_actions, list):
+                    raise ContextDevError("--actions-file must contain a JSON array of 1 to 5 browser action objects.")
+                actions = loaded_actions
+            result = run_ui_snap(
+                client,
+                url=args.url,
+                out_image=args.out,
+                area="fullPage" if args.full_page else "viewport",
+                selector=args.selector,
+                img_format=args.img_format,
+                actions=actions,
+                zdr=args.zdr,
+            )
+        elif args.command == "asset-audit":
+            result = run_asset_audit(
+                client,
+                url=args.url,
+                enrich=args.enrich,
+                dedupe_visual=args.dedupe_visual,
+                zdr=args.zdr,
+                out_csv=args.out_csv,
+                out_json=args.out_json,
+            )
+        elif args.command == "link-audit":
+            result = run_link_audit(
+                client,
+                url=args.url,
+                zdr=args.zdr,
+                out_csv=args.out_csv,
+                out_md=args.out_md,
+            )
+        elif args.command == "scholar-brief":
+            result = run_scholar_brief(
+                client,
+                query=args.query,
+                sort=args.sort,
+                limit=args.limit,
+                from_date=args.from_date,
+                to_date=args.to_date,
+                out_md=args.out_md,
+                out_json=args.out_json,
+            )
+        elif args.command == "entity-news":
+            result = run_entity_news(
+                client,
+                domain=args.domain,
+                ticker=args.ticker,
+                exchange=args.exchange,
+                name=args.name,
+                isin=args.isin,
+                limit=args.limit,
+                dedupe_stories=not args.no_dedupe_stories,
+                out_md=args.out_md,
+                out_json=args.out_json,
+            )
+        elif args.command == "page-extract":
+            try:
+                loaded_schema = json.loads(Path(args.schema_file).read_text(encoding="utf-8"))
+            except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+                raise ContextDevError(f"Failed to read JSON --schema-file: {exc}") from exc
+            result = run_page_extract(
+                client,
+                url=args.url,
+                schema=loaded_schema,
+                instructions=args.instructions,
+                zdr=args.zdr,
+                out_json=args.out_json,
+            )
+        elif args.command == "framework-distill":
+            result = run_framework_distill(
+                client,
+                topic=args.topic,
+                question=args.question,
+                max_pages=args.max_pages,
+                max_chars=args.max_chars,
+                extra_block_domains=args.block_domain,
+                out_md=args.out_md,
+                out_json=args.out_json,
+            )
+        elif args.command == "policy-guard":
+            use_client = None if (args.dry_run and args.action in {"create-policy", "scrape"}) else client
+            result = run_policy_guard(
+                use_client,
+                action=args.action,
+                url=args.url,
+                name=args.name,
+                allow_domains=args.allow_domain,
+                block_domains=args.block_domain,
+                policy_ids=args.policy_id,
+                applies_to=args.applies_to,
+                zdr=args.zdr,
+                dry_run=args.dry_run,
+                out_md=args.out_md,
+            )
+            if args.action == "scrape" and not args.dry_run:
+                if args.out_md is None:
+                    print(result["markdown"])
+                    if args.receipt:
+                        client.ledger.save(args.receipt)
+                    return 0
+                result = {k: v for k, v in result.items() if k != "markdown"}
         else:
             parser.error(f"Unknown command: {args.command}")
 

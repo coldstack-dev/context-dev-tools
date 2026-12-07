@@ -113,13 +113,27 @@ def validate_public_url(url: str) -> str:
     return cleaned
 
 
-def validate_output_paths(*pairs: tuple[str, str | Path | None]) -> None:
-    """Validate that output file paths do not collide, nest inside each other, or traverse non-directories."""
+def validate_output_paths(
+    *pairs: tuple[str, str | Path | None],
+    input_pairs: tuple[tuple[str, str | Path | None], ...] = (),
+) -> None:
+    """Validate that output file paths are non-empty, do not collide with each other or inputs, nest, or traverse files."""
+    resolved_inputs: list[tuple[str, Path]] = []
+    for in_label, in_raw in input_pairs:
+        if in_raw is None or str(in_raw) == "":
+            continue
+        p_in = Path(str(in_raw))
+        if in_label == "--key-file":
+            p_in = p_in.expanduser()
+        resolved_inputs.append((in_label, p_in.resolve()))
+
     resolved_items: list[tuple[str, Path]] = []
     for label, raw in pairs:
-        if raw is None or raw == "":
+        if raw is None:
             continue
         raw_str = str(raw)
+        if not raw_str.strip():
+            raise ContextDevError(f"{label} must not be empty.")
         if raw_str.endswith("/") or (os.sep != "/" and raw_str.endswith(os.sep)):
             raise ContextDevError(f"{label} must be a file path, not a directory path: {raw}")
         raw_path = Path(raw_str)
@@ -161,12 +175,32 @@ def validate_output_paths(*pairs: tuple[str, str | Path | None]) -> None:
         for ancestor in p.parents:
             if ancestor.exists() and not ancestor.is_dir():
                 raise ContextDevError(f"{label} has a non-directory parent path: {ancestor}")
+        for in_label, in_path in resolved_inputs:
+            if p == in_path:
+                raise ContextDevError(f"{label} must not overwrite input path {in_label}: {raw}")
         for prev_label, prev_path in resolved_items:
             if p == prev_path:
                 raise ContextDevError(f"{prev_label} and {label} must resolve to different file paths.")
             if p in prev_path.parents or prev_path in p.parents:
                 raise ContextDevError(f"{prev_label} and {label} cannot nest one output file inside another.")
         resolved_items.append((label, p))
+
+
+def atomic_write_bytes(dest: str | Path, payload: bytes) -> None:
+    """Atomically write raw bytes to dest via temp file + os.replace."""
+    target = Path(dest)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=".ctx-tmp-", dir=str(target.parent))
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(payload)
+        os.replace(tmp_name, target)
+    except Exception:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
 
 
 def atomic_write_text(dest: str | Path, text: str) -> None:

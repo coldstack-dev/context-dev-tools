@@ -27,3 +27,4 @@ jobs:
           ctx-tools --help
           ctx-tools changelog-watch create --url https://example.com/changelog --dry-run
           ctx-tools logo-embed --domain context.dev --public-client-id brandLL_demo
+          ctx-tools policy-guard create-policy --name "Docs Only" --allow-domain docs.context.dev --dry-run

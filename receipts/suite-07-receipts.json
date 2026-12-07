@@ -1,0 +1,137 @@
+{
+  "verified_at": "2026-12-07",
+  "suite": "07-design-frontend",
+  "runs": [
+    {
+      "tool": "theme-diff",
+      "command": "ctx-tools theme-diff --domain github.com --out-md ./out/theme-diff.md",
+      "receipt": {
+        "tool": "theme-diff",
+        "total_calls": 2,
+        "total_credits_used": 20,
+        "total_elapsed_ms": 11641,
+        "calls": [
+          {
+            "method": "GET",
+            "endpoint": "/web/styleguide",
+            "status": 200,
+            "credits_used": 10,
+            "elapsed_ms": 5996,
+            "request_id": "abc96b98-4508-44b9-9544-ea9219963a20",
+            "note": "styleguide github.com (light)"
+          },
+          {
+            "method": "GET",
+            "endpoint": "/web/styleguide",
+            "status": 200,
+            "credits_used": 10,
+            "elapsed_ms": 5645,
+            "request_id": "6aaa80bb-87ac-4288-8b2a-fda3d7a49b83",
+            "note": "styleguide github.com (dark)"
+          }
+        ]
+      },
+      "domain": "github.com",
+      "tokens_compared": 3,
+      "tokens_changed": 0
+    },
+    {
+      "tool": "brand-kit",
+      "command": "ctx-tools brand-kit --domain context.dev --out-md ./out/brand-kit.md --out-html ./out/email-header.html",
+      "receipt": {
+        "tool": "brand-kit",
+        "total_calls": 1,
+        "total_credits_used": 0,
+        "total_elapsed_ms": 111,
+        "calls": [
+          {
+            "method": "POST",
+            "endpoint": "/brand/retrieve",
+            "status": 200,
+            "credits_used": 0,
+            "elapsed_ms": 111,
+            "request_id": "bff9b07a-0313-403d-8f0b-5e5044714aef",
+            "note": "brand by_domain context.dev"
+          }
+        ]
+      },
+      "domain": "context.dev",
+      "title": "Context",
+      "colors_found": 4,
+      "logos_found": 2
+    },
+    {
+      "tool": "ui-snap",
+      "command": "ctx-tools ui-snap --url https://docs.context.dev/quickstart --out ./out/quickstart.png",
+      "receipt": {
+        "tool": "ui-snap",
+        "total_calls": 1,
+        "total_credits_used": 1,
+        "total_elapsed_ms": 3523,
+        "calls": [
+          {
+            "method": "POST",
+            "endpoint": "/web/scrape",
+            "status": 200,
+            "credits_used": 1,
+            "elapsed_ms": 3523,
+            "request_id": "fa69803d-34ac-4068-a2a7-8776c2af0cb0",
+            "note": "screenshot png"
+          }
+        ]
+      },
+      "format": "png",
+      "bytes_written": 231881,
+      "valid_png_header": true
+    },
+    {
+      "tool": "asset-audit",
+      "command": "ctx-tools asset-audit --url https://context.dev --out-csv ./out/assets.csv",
+      "receipt": {
+        "tool": "asset-audit",
+        "total_calls": 1,
+        "total_credits_used": 1,
+        "total_elapsed_ms": 4424,
+        "calls": [
+          {
+            "method": "POST",
+            "endpoint": "/web/scrape",
+            "status": 200,
+            "credits_used": 1,
+            "elapsed_ms": 4424,
+            "request_id": "1be53868-066e-413f-ad39-cdf2d644d27e",
+            "note": "scrape images audit"
+          }
+        ]
+      },
+      "images_found": 154,
+      "missing_alt_count": 126
+    },
+    {
+      "tool": "link-audit",
+      "command": "ctx-tools link-audit --url https://context.dev --out-csv ./out/links.csv",
+      "receipt": {
+        "tool": "link-audit",
+        "total_calls": 1,
+        "total_credits_used": 1,
+        "total_elapsed_ms": 358,
+        "calls": [
+          {
+            "method": "POST",
+            "endpoint": "/web/scrape",
+            "status": 200,
+            "credits_used": 1,
+            "elapsed_ms": 358,
+            "request_id": "04ee7947-7da3-4d0f-80c5-bdc4592dc504",
+            "note": "prebuilt links audit"
+          }
+        ]
+      },
+      "links_found": 93,
+      "internal_count": 85,
+      "external_count": 8,
+      "unlabeled_count": 9
+    }
+  ],
+  "total_credits_used": 23
+}
