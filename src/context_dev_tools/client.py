@@ -114,12 +114,29 @@ def validate_public_url(url: str) -> str:
 
 
 def validate_output_paths(*pairs: tuple[str, str | Path | None]) -> None:
-    """Validate that output file paths do not collide, nest inside each other, or target directories."""
+    """Validate that output file paths do not collide, nest inside each other, or traverse non-directories."""
     resolved_items: list[tuple[str, Path]] = []
     for label, raw in pairs:
         if raw is None or raw == "":
             continue
-        p = Path(raw).resolve()
+        raw_str = str(raw)
+        if raw_str.endswith("/") or (os.sep != "/" and raw_str.endswith(os.sep)):
+            raise ContextDevError(f"{label} must be a file path, not a directory path: {raw}")
+        raw_path = Path(raw_str)
+        # Walk uncollapsed path components first so `existing_file/../out.json` fails upfront
+        # before Path.resolve() lexically removes `existing_file/..`.
+        cur = Path(raw_path.anchor) if raw_path.is_absolute() else Path.cwd()
+        rel_parts = raw_path.parts[1:] if raw_path.is_absolute() else raw_path.parts
+        for part in rel_parts[:-1]:
+            if part in {"", "."}:
+                continue
+            if part == "..":
+                cur = cur.parent
+                continue
+            cur = cur / part
+            if cur.exists() and not cur.is_dir():
+                raise ContextDevError(f"{label} traverses a non-directory path component: {cur}")
+        p = raw_path.resolve()
         if p.exists() and p.is_dir():
             raise ContextDevError(f"{label} points to an existing directory, not a file: {raw}")
         for ancestor in p.parents:

@@ -713,6 +713,22 @@ class TestSuites5And6(unittest.TestCase):
                 run_maps_reviews(c, url="https://maps.google.com/?cid=1", out_md=parent_file, out_json=nested)
             with self.assertRaises(ContextDevError):
                 run_styleguide_kit(c, domain="context.dev", out_css=parent_file, out_json=nested)
+
+            # Traversing an existing file via `..` (e.g., existing_file/../data.json) must fail upfront
+            existing_file = Path(tmp) / "existing.txt"
+            existing_file.write_text("hi\n", encoding="utf-8")
+            dotdot_through_file = str(existing_file) + "/../data.json"
+            err_buf4 = io.StringIO()
+            with redirect_stderr(err_buf4):
+                rc4 = cli_main(
+                    ["maps-reviews", "--url", "https://maps.google.com/?cid=1", "--out-json", dotdot_through_file]
+                )
+            self.assertEqual(rc4, 2)
+            self.assertIn("non-directory", err_buf4.getvalue())
+            with self.assertRaises(ContextDevError):
+                run_maps_reviews(c, url="https://maps.google.com/?cid=1", out_json=dotdot_through_file)
+            with self.assertRaises(ContextDevError):
+                run_styleguide_kit(c, domain="context.dev", out_json=dotdot_through_file)
             self.assertEqual(_MockSuite56API.request_count, 0)
 
         # Every command in committed Suite 5 & Suite 6 receipts parses cleanly in CLI parser
