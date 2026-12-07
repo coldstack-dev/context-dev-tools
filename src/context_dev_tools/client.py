@@ -9,6 +9,7 @@ import mimetypes
 import os
 import re
 import stat
+import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -98,12 +99,33 @@ def validate_public_url(url: str) -> str:
     Note: Network-level egress/SSRF checks for target URLs are enforced server-side by Context.dev.
     """
     cleaned = url.strip()
-    parsed = urllib.parse.urlsplit(cleaned)
+    try:
+        parsed = urllib.parse.urlsplit(cleaned)
+        _ = parsed.port
+    except ValueError as exc:
+        raise ContextDevError(f"Invalid http(s) URL: {url!r}") from exc
     if parsed.scheme.lower() not in _ALLOWED_SCHEMES or not parsed.hostname:
         raise ContextDevError(f"Invalid http(s) URL: {url!r}")
     if parsed.username is not None or parsed.password is not None:
         raise ContextDevError("URLs with embedded credentials are not allowed.")
     return cleaned
+
+
+def atomic_write_text(dest: str | Path, text: str) -> None:
+    """Atomically write UTF-8 text to dest via temp file + os.replace."""
+    target = Path(dest)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=".ctx-tmp-", dir=str(target.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        os.replace(tmp_name, target)
+    except Exception:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
 
 
 def safe_slug(value: str, fallback: str = "item", max_len: int = 80) -> str:
@@ -308,6 +330,7 @@ class ContextDevClient:
         extra_headers: dict[str, str] | None = None,
         send_auth: bool = True,
         expect_zdr: bool = False,
+        timeout_override: float | None = None,
         note: str | None = None,
     ) -> dict[str, Any]:
         """Send an HTTP request to api.context.dev and record its credit receipt."""
@@ -327,9 +350,10 @@ class ContextDevClient:
             data = raw_body
 
         req = urllib.request.Request(url, data=data, headers=headers, method=method.upper())
+        effective_timeout = self.timeout if timeout_override is None else max(1.0, timeout_override)
         t0 = time.monotonic()
         try:
-            with _HTTP_OPENER.open(req, timeout=self.timeout) as resp:
+            with _HTTP_OPENER.open(req, timeout=effective_timeout) as resp:
                 self._last_request_monotonic = time.monotonic()
                 elapsed_ms = int((self._last_request_monotonic - t0) * 1000)
                 status = resp.status
@@ -349,9 +373,10 @@ class ContextDevClient:
                 request_id=req_id,
                 retry_after=retry_after,
             ) from exc
-        except urllib.error.URLError as exc:
+        except (urllib.error.URLError, TimeoutError) as exc:
             self._last_request_monotonic = time.monotonic()
-            raise ContextDevError(f"Network error calling {path}: {exc.reason}") from exc
+            reason = getattr(exc, "reason", str(exc) or "request timed out")
+            raise ContextDevError(f"Network error calling {path}: {reason}", error_code="NETWORK_ERROR") from exc
 
         try:
             body = json.loads(raw.decode("utf-8"))
@@ -450,9 +475,10 @@ class ContextDevClient:
                 error_code=code,
                 request_id=req_id,
             ) from exc
-        except urllib.error.URLError as exc:
+        except (urllib.error.URLError, TimeoutError) as exc:
             self._last_request_monotonic = time.monotonic()
-            raise ContextDevError(f"Network error calling {endpoint_label}: {exc.reason}") from exc
+            reason = getattr(exc, "reason", str(exc) or "request timed out")
+            raise ContextDevError(f"Network error calling {endpoint_label}: {reason}", error_code="NETWORK_ERROR") from exc
 
         credits_used = 0
         note = "keyless"

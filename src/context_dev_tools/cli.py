@@ -25,6 +25,20 @@ from .suite_02_social import (
     run_weekly_radar,
     run_youtube_vault,
 )
+from .suite_03_radars import (
+    run_careers_watch,
+    run_pricing_watch,
+    run_search_watch,
+    run_sitemap_watch,
+    run_tos_watch,
+)
+from .suite_04_founders import (
+    run_answers_dossier,
+    run_app_gaps,
+    run_competitor_matrix,
+    run_email_onboard,
+    run_g2_pain,
+)
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -156,6 +170,93 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Optional search freshness filter (last_24_hours, last_week, last_month, last_year).",
     )
 
+    # Suite 3: Automated Zero-Server Radars & Watchdogs
+    p_pw = sub.add_parser("pricing-watch", help="[Suite 3] Managed Page or Extract Monitor for pricing/feature pages.")
+    p_pw.add_argument("--url", required=True, help="Pricing or root website URL to monitor.")
+    p_pw.add_argument("--mode", choices=["page", "extract"], default="page", help="page (1 cr/run) or extract (10 cr/run).")
+    p_pw.add_argument("--name", default=None, help="Monitor display name.")
+    p_pw.add_argument("--instructions", default=None, help="Custom semantic change instructions.")
+    p_pw.add_argument("--frequency-days", type=int, default=7, help="Interval in days (1-30, default: 7).")
+    p_pw.add_argument("--max-pages", type=int, default=10, help="Max pages for extract mode (1-50).")
+    p_pw.add_argument("--max-depth", type=int, default=1, help="Max depth for extract mode (0-10).")
+    p_pw.add_argument("--webhook-url", default=None, help="Optional HTTPS webhook receiver URL.")
+    p_pw.add_argument("--dry-run", action="store_true", help="Print payload without creating monitor (0 cr).")
+
+    p_sw = sub.add_parser("sitemap-watch", help="[Suite 3] Managed Sitemap Monitor catching new/removed URLs (1 cr/run).")
+    p_sw.add_argument("--url", required=True, help="Site URL or direct sitemap.xml URL.")
+    p_sw.add_argument("--name", default=None, help="Monitor display name.")
+    p_sw.add_argument("--include", action="append", default=None, help="Path pattern to include, e.g. /blog/* (repeatable).")
+    p_sw.add_argument("--exclude", action="append", default=None, help="Path pattern to exclude (repeatable).")
+    p_sw.add_argument("--max-urls", type=int, default=5000, help="Max sitemap URLs to read (1-10000).")
+    p_sw.add_argument("--frequency-days", type=int, default=1, help="Interval in days (1-30, default: 1).")
+    p_sw.add_argument("--webhook-url", default=None, help="Optional HTTPS webhook receiver URL.")
+    p_sw.add_argument("--dry-run", action="store_true", help="Print payload without creating monitor (0 cr).")
+
+    p_qw = sub.add_parser("search-watch", help="[Suite 3] Managed Search Monitor for new web coverage (2 cr/run).")
+    p_qw.add_argument("--query", required=True, help="Search query (supports site:, -site:, quotes).")
+    p_qw.add_argument("--name", default=None, help="Monitor display name.")
+    p_qw.add_argument("--instructions", default=None, help="Semantic filter describing developments that matter.")
+    p_qw.add_argument("--exact", action="store_true", help="Report every new result without AI semantic filtering.")
+    p_qw.add_argument("--confidence-threshold", type=float, default=None, help="Semantic threshold (0.0-1.0).")
+    p_qw.add_argument("--frequency-days", type=int, default=3, help="Interval in days (1-30, default: 3).")
+    p_qw.add_argument("--webhook-url", default=None, help="Optional HTTPS webhook receiver URL.")
+    p_qw.add_argument("--dry-run", action="store_true", help="Print payload without creating monitor (0 cr).")
+
+    p_kw = sub.add_parser("careers-watch", help="[Suite 3] Discover company careers URL via Brand API and monitor hiring.")
+    p_kw.add_argument("--domain", required=True, help="Company domain, e.g. stripe.com.")
+    p_kw.add_argument("--name", default=None, help="Monitor display name.")
+    p_kw.add_argument("--instructions", default=None, help="Custom hiring change instructions.")
+    p_kw.add_argument("--frequency-days", type=int, default=7, help="Interval in days (1-30, default: 7).")
+    p_kw.add_argument("--webhook-url", default=None, help="Optional HTTPS webhook receiver URL.")
+    p_kw.add_argument("--discover-only", action="store_true", help="Only discover links via Brand API; skip monitor creation.")
+    p_kw.add_argument("--dry-run", action="store_true", help="Print preview payloads without calling Brand or Monitors APIs (0 cr).")
+
+    p_tw = sub.add_parser("tos-watch", help="[Suite 3] Managed Page Monitor tuned for Terms & Privacy Policy diffs (1 cr/run).")
+    p_tw.add_argument("--url", required=True, help="Terms of Service or Privacy Policy URL.")
+    p_tw.add_argument("--name", default=None, help="Monitor display name.")
+    p_tw.add_argument("--instructions", default=None, help="Custom policy change instructions.")
+    p_tw.add_argument("--frequency-days", type=int, default=7, help="Interval in days (1-30, default: 7).")
+    p_tw.add_argument("--webhook-url", default=None, help="Optional HTTPS webhook receiver URL.")
+    p_tw.add_argument("--dry-run", action="store_true", help="Print payload without creating monitor (0 cr).")
+
+    # Suite 4: Indie Founder & GTM Launch Kit
+    p_g2 = sub.add_parser("g2-pain", help="[Suite 4] Pull 1-star & 2-star G2 reviews for any SaaS product (1 cr).")
+    p_g2.add_argument("--slug", required=True, help="G2 product slug, e.g. notion or jasper-ai.")
+    p_g2.add_argument("--star", dest="stars", type=int, action="append", default=None, help="Star filter 1-5 (repeatable; default 1 & 2).")
+    p_g2.add_argument("--out-md", default=None, help="Optional Markdown report path.")
+    p_g2.add_argument("--out-json", default=None, help="Optional JSON output path.")
+
+    p_ag = sub.add_parser("app-gaps", help="[Suite 4] Pull App Store (<=500) & Google Play (<=200) low-star review gaps.")
+    p_ag.add_argument("--app-store-url", default=None, help="Apple App Store URL (apps.apple.com/.../id...).")
+    p_ag.add_argument("--google-play-url", default=None, help="Google Play URL (play.google.com/store/apps/details?id=...).")
+    p_ag.add_argument("--max-rating", type=int, default=2, help="Include complaints at or below this star rating (1-5, default: 2).")
+    p_ag.add_argument("--out-md", default=None, help="Optional Markdown report path.")
+    p_ag.add_argument("--out-json", default=None, help="Optional JSON output path.")
+
+    p_cm = sub.add_parser("competitor-matrix", help="[Suite 4] Company Search + News Search into CSV & Markdown landscape.")
+    p_cm.add_argument("--query", required=True, help="Market or competitor query.")
+    p_cm.add_argument("--mode", choices=["fast", "ultra"], default="fast", help="fast (2 cr) or ultra (10 cr).")
+    p_cm.add_argument("--country", dest="countries", action="append", default=None, help="Two-letter HQ country filter (repeatable).")
+    p_cm.add_argument("--news-limit", type=int, default=10, help="Number of news articles to include (0-100, default: 10).")
+    p_cm.add_argument("--zdr", action="store_true", help="Enable Zero Data Retention (requires --news-limit 0).")
+    p_cm.add_argument("--out-csv", default=None, help="Optional CSV output path.")
+    p_cm.add_argument("--out-md", default=None, help="Optional Markdown report path.")
+
+    p_eo = sub.add_parser("email-onboard", help="[Suite 4] Resolve a work email to company logo, palette & industry (10 cr).")
+    p_eo.add_argument("--email", required=True, help="Work email address (free/disposable emails rejected by API).")
+    p_eo.add_argument("--zdr", action="store_true", help="Request Zero Data Retention.")
+    p_eo.add_argument("--out-json", default=None, help="Optional JSON output path.")
+
+    p_ad = sub.add_parser("answers-dossier", help="[Suite 4] Citation-locked JSON research via /v1/web/answers (10 cr fast).")
+    p_ad.add_argument("--task", required=True, help="Research question or dossier prompt.")
+    p_ad.add_argument("--mode", choices=["fast", "ultra"], default="fast", help="fast (10 cr) or ultra (100 cr).")
+    p_ad.add_argument("--format-file", default=None, help="Optional JSON file defining example output shape.")
+    p_ad.add_argument("--source", dest="sources", action="append", default=None, help="Restrict research to domain/path (repeatable).")
+    p_ad.add_argument("--exclude-source", dest="exclude_sources", action="append", default=None, help="Exclude domain/path (repeatable).")
+    p_ad.add_argument("--timeout-ms", type=int, default=30000, help="Research deadline in ms (default: 30000).")
+    p_ad.add_argument("--zdr", action="store_true", help="Request Zero Data Retention.")
+    p_ad.add_argument("--out-json", default=None, help="Optional JSON output path.")
+
     return parser
 
 
@@ -165,6 +266,8 @@ def _needs_key(args: argparse.Namespace) -> bool:
     if args.command == "changelog-watch" and (
         args.action == "verify-webhook" or (args.action in {"create", "delete"} and args.dry_run)
     ):
+        return False
+    if args.command in {"pricing-watch", "sitemap-watch", "search-watch", "careers-watch", "tos-watch"} and args.dry_run:
         return False
     return True
 
@@ -316,6 +419,120 @@ def main(argv: list[str] | None = None) -> int:
                 state_file=args.state_file,
                 out_md=args.out_md,
                 freshness=args.freshness,
+            )
+        elif args.command == "pricing-watch":
+            result = run_pricing_watch(
+                client,
+                url=args.url,
+                mode=args.mode,
+                name=args.name,
+                instructions=args.instructions,
+                frequency_days=args.frequency_days,
+                max_pages=args.max_pages,
+                max_depth=args.max_depth,
+                webhook_url=args.webhook_url,
+                dry_run=args.dry_run,
+            )
+        elif args.command == "sitemap-watch":
+            result = run_sitemap_watch(
+                client,
+                url=args.url,
+                name=args.name,
+                include=args.include,
+                exclude=args.exclude,
+                max_urls=args.max_urls,
+                frequency_days=args.frequency_days,
+                webhook_url=args.webhook_url,
+                dry_run=args.dry_run,
+            )
+        elif args.command == "search-watch":
+            result = run_search_watch(
+                client,
+                query=args.query,
+                name=args.name,
+                instructions=args.instructions,
+                exact=args.exact,
+                confidence_threshold=args.confidence_threshold,
+                frequency_days=args.frequency_days,
+                webhook_url=args.webhook_url,
+                dry_run=args.dry_run,
+            )
+        elif args.command == "careers-watch":
+            result = run_careers_watch(
+                client,
+                domain=args.domain,
+                name=args.name,
+                instructions=args.instructions,
+                frequency_days=args.frequency_days,
+                webhook_url=args.webhook_url,
+                create_monitor=not args.discover_only,
+                dry_run=args.dry_run,
+            )
+        elif args.command == "tos-watch":
+            result = run_tos_watch(
+                client,
+                url=args.url,
+                name=args.name,
+                instructions=args.instructions,
+                frequency_days=args.frequency_days,
+                webhook_url=args.webhook_url,
+                dry_run=args.dry_run,
+            )
+        elif args.command == "g2-pain":
+            result = run_g2_pain(
+                client,
+                product_slug=args.slug,
+                stars=args.stars,
+                out_md=args.out_md,
+                out_json=args.out_json,
+            )
+        elif args.command == "app-gaps":
+            result = run_app_gaps(
+                client,
+                app_store_url=args.app_store_url,
+                google_play_url=args.google_play_url,
+                max_rating=args.max_rating,
+                out_md=args.out_md,
+                out_json=args.out_json,
+            )
+        elif args.command == "competitor-matrix":
+            result = run_competitor_matrix(
+                client,
+                query=args.query,
+                mode=args.mode,
+                countries=args.countries,
+                news_limit=args.news_limit,
+                zdr=args.zdr,
+                out_csv=args.out_csv,
+                out_md=args.out_md,
+            )
+        elif args.command == "email-onboard":
+            result = run_email_onboard(
+                client,
+                email=args.email,
+                zdr=args.zdr,
+                out_json=args.out_json,
+            )
+        elif args.command == "answers-dossier":
+            fmt = None
+            if args.format_file:
+                try:
+                    loaded = json.loads(Path(args.format_file).read_text(encoding="utf-8"))
+                except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+                    raise ContextDevError(f"Failed to read JSON --format-file: {exc}") from exc
+                if not isinstance(loaded, dict):
+                    raise ContextDevError("--format-file must contain a JSON object.")
+                fmt = loaded
+            result = run_answers_dossier(
+                client,
+                task=args.task,
+                mode=args.mode,
+                json_format=fmt,
+                sources=args.sources,
+                exclude_sources=args.exclude_sources,
+                timeout_ms=args.timeout_ms,
+                zdr=args.zdr,
+                out_json=args.out_json,
             )
         else:
             parser.error(f"Unknown command: {args.command}")
