@@ -41,8 +41,10 @@ class _MockSuite78API(http.server.BaseHTTPRequestHandler):
     last_post_path: str = ""
     last_post_body: dict = {}
     empty_screenshot: bool = False
+    bad_screenshot_header: bool = False
     highlights_fail: bool = False
     highlights_redirect_url: str | None = None
+    highlights_meta_redirect_url: str | None = None
 
     def log_message(self, format: str, *args: object) -> None:  # noqa: A002
         return
@@ -119,9 +121,10 @@ class _MockSuite78API(http.server.BaseHTTPRequestHandler):
             fmts = body.get("formats") or {}
             if fmts.get("screenshot"):
                 b64 = "" if _MockSuite78API.empty_screenshot else base64.b64encode(_PNG_1X1_BYTES).decode("ascii")
+                hdr = "data:image/;base64" if _MockSuite78API.bad_screenshot_header else "data:image/png;base64"
                 self._send(
                     200,
-                    {"screenshot": {"requested": True, "success": True, "data": f"data:image/png;base64,{b64}"}},
+                    {"screenshot": {"requested": True, "success": True, "data": f"{hdr},{b64}"}},
                     credits=2 if (body.get("sharedParams") or {}).get("actions") else 1,
                 )
                 return
@@ -194,6 +197,9 @@ class _MockSuite78API(http.server.BaseHTTPRequestHandler):
                 }
                 if _MockSuite78API.highlights_redirect_url:
                     payload["url"] = _MockSuite78API.highlights_redirect_url
+                if _MockSuite78API.highlights_meta_redirect_url:
+                    payload["url"] = "https://example.com/allowed-wrapper"
+                    payload["metadata"] = {"url": _MockSuite78API.highlights_meta_redirect_url}
                 self._send(200, payload, credits=2)
                 return
             if fmts.get("markdown"):
@@ -296,8 +302,10 @@ class TestSuites7And8(unittest.TestCase):
         _MockSuite78API.last_post_path = ""
         _MockSuite78API.last_post_body = {}
         _MockSuite78API.empty_screenshot = False
+        _MockSuite78API.bad_screenshot_header = False
         _MockSuite78API.highlights_fail = False
         _MockSuite78API.highlights_redirect_url = None
+        _MockSuite78API.highlights_meta_redirect_url = None
 
     def _client(self) -> ContextDevClient:
         return ContextDevClient(
@@ -591,6 +599,43 @@ class TestSuites7And8(unittest.TestCase):
             self.assertEqual(r_redir["pages_distilled"], 0)
             self.assertEqual(r_redir["pages_failed"], 1)
             self.assertEqual(r_redir["blocked_urls_count"], 3)
+
+            # Round-2 regressions: duplicate required, unhashable scroll fields, ~/key collision,
+            # space+LF CSV cell, empty image subtype header, and metadata.url redirect masking
+            from context_dev_tools.suite_07_design import _safe_csv_cell as csv7
+
+            _MockSuite78API.request_count = 0
+            with self.assertRaises(ContextDevError):
+                run_page_extract(c, url="https://example.com", schema={"type": "object", "required": ["a", "a"]})
+            with self.assertRaises(ContextDevError):
+                run_ui_snap(c, url="https://example.com", out_image=shot, actions=[{"type": "scroll", "direction": ["down"]}])
+            with self.assertRaises(ContextDevError):
+                run_ui_snap(c, url="https://example.com", out_image=shot, actions=[{"type": "scroll", "amount": {"px": 10}}])
+
+            tilde_key = "~/.ctx-test-key-probe"
+            abs_key = str(Path(tilde_key).expanduser().resolve())
+            err_tilde = io.StringIO()
+            with redirect_stderr(err_tilde):
+                rc_tilde = cli_main(
+                    ["--key-file", tilde_key, "--receipt", abs_key, "logo-embed", "--domain", "context.dev"]
+                )
+            self.assertEqual(rc_tilde, 2)
+            self.assertIn("must not overwrite input", err_tilde.getvalue())
+            self.assertEqual(_MockSuite78API.request_count, 0)
+
+            self.assertEqual(csv7("  \nhello"), "'   hello")
+
+            _MockSuite78API.empty_screenshot = False
+            _MockSuite78API.bad_screenshot_header = True
+            with self.assertRaises(ContextDevError):
+                run_ui_snap(c, url="https://example.com", out_image=shot)
+
+            _MockSuite78API.highlights_redirect_url = None
+            _MockSuite78API.highlights_meta_redirect_url = "https://libgen.is/hidden-redirect"
+            r_meta_redir = run_framework_distill(c, topic="testing", question="what?", max_pages=1)
+            self.assertEqual(r_meta_redir["pages_distilled"], 0)
+            self.assertEqual(r_meta_redir["pages_failed"], 1)
+            self.assertEqual(r_meta_redir["blocked_urls_count"], 3)
 
 
 if __name__ == "__main__":

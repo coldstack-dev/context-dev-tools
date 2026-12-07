@@ -316,8 +316,8 @@ def _validate_json_schema(schema: Any) -> dict[str, Any]:
             raise ContextDevError("JSON schema 'properties' must be an object mapping field names to schema objects.")
     if "required" in schema:
         req = schema["required"]
-        if not isinstance(req, list) or any(not isinstance(k, str) or not k for k in req):
-            raise ContextDevError("JSON schema 'required' must be an array of non-empty field-name strings.")
+        if not isinstance(req, list) or any(not isinstance(k, str) or not k for k in req) or len(set(req)) != len(req):
+            raise ContextDevError("JSON schema 'required' must be an array of unique non-empty field-name strings.")
     if "additionalProperties" in schema:
         ap = schema["additionalProperties"]
         if not isinstance(ap, (bool, dict)):
@@ -450,23 +450,32 @@ def run_framework_distill(
                 },
                 note="scrape highlights distill",
             )
-            final_url = ""
+            observed_urls: list[str] = []
             if isinstance(h_resp, dict):
-                final_url = str(
-                    h_resp.get("url")
-                    or (h_resp.get("metadata") or {}).get("url")
-                    or cand["url"]
-                )
-            final_host = (urllib.parse.urlsplit(final_url).hostname or "").lower()
-            if final_host and any(_host_matches_rule(final_host, rule) for rule in blocked_rules):
-                blocked_urls.append(final_url)
+                meta = h_resp.get("metadata") if isinstance(h_resp.get("metadata"), dict) else {}
+                for candidate_u in (
+                    h_resp.get("url"),
+                    h_resp.get("finalUrl"),
+                    meta.get("url"),
+                    meta.get("finalUrl"),
+                ):
+                    if isinstance(candidate_u, str) and candidate_u.strip():
+                        observed_urls.append(candidate_u.strip())
+            blocked_dest: tuple[str, str] | None = None
+            for obs_u in observed_urls:
+                obs_host = (urllib.parse.urlsplit(obs_u).hostname or "").lower()
+                if obs_host and any(_host_matches_rule(obs_host, rule) for rule in blocked_rules):
+                    blocked_dest = (obs_u, obs_host)
+                    break
+            if blocked_dest is not None:
+                blocked_urls.append(blocked_dest[0])
                 pages_failed += 1
                 distilled.append(
                     {
                         "title": cand["title"],
                         "url": cand["url"],
                         "passages": [],
-                        "error": f"Blocked redirect destination host: {final_host}",
+                        "error": f"Blocked redirect destination host: {blocked_dest[1]}",
                     }
                 )
                 continue

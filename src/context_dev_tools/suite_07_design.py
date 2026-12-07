@@ -41,10 +41,11 @@ ALLOWED_IMAGE_ENRICH = {"dimensions", "classification", "file"}
 
 def _safe_csv_cell(val: Any) -> Any:
     if isinstance(val, str):
-        had_leading_ctrl = bool(val) and val[0] in ("\t", "\r", "\n")
+        stripped_orig = val.lstrip(" ")
+        had_leading_formula = bool(stripped_orig) and stripped_orig[0] in _CSV_FORMULA_PREFIXES
         flat = val.replace("\r", " ").replace("\n", " ")
-        stripped = flat.lstrip(" ")
-        if had_leading_ctrl or (stripped and stripped[0] in _CSV_FORMULA_PREFIXES):
+        stripped_flat = flat.lstrip(" ")
+        if had_leading_formula or (stripped_flat and stripped_flat[0] in _CSV_FORMULA_PREFIXES):
             return "'" + flat
         return flat
     return val
@@ -270,7 +271,8 @@ def run_brand_kit(
         for lg in logos[:6]:
             safe_type = html.escape(str(lg.get("type") or "logo").replace("\r", " ").replace("\n", " "), quote=False)
             safe_mode = html.escape(str(lg.get("mode") or "default").replace("\r", " ").replace("\n", " "), quote=False)
-            lines.append(f"- `{safe_type}` ({safe_mode}): {lg['url']}")
+            safe_url = html.escape(lg["url"].replace("\r", "").replace("\n", ""), quote=False)
+            lines.append(f"- `{safe_type}` ({safe_mode}): {safe_url}")
         atomic_write_text(out_md, "\n".join(lines) + "\n")
 
     return result
@@ -296,11 +298,13 @@ def _validate_browser_actions(actions: Any) -> list[dict[str, Any]]:
             if not isinstance(sel, str) or not sel.strip() or len(sel) > 2048:
                 raise ContextDevError(f"Action #{idx} (waitFor) requires non-empty string 'selector' (1-2048 chars).")
         elif atype == "scroll":
-            if "direction" in act and act["direction"] not in {"down", "up", "left", "right"}:
-                raise ContextDevError(f"Action #{idx} (scroll) direction must be down, up, left, or right.")
+            if "direction" in act:
+                direction = act["direction"]
+                if not isinstance(direction, str) or direction not in {"down", "up", "left", "right"}:
+                    raise ContextDevError(f"Action #{idx} (scroll) direction must be down, up, left, or right.")
             if "amount" in act:
                 amt = act["amount"]
-                valid_amt = amt in {"viewport", "max"} or (
+                valid_amt = (isinstance(amt, str) and amt in {"viewport", "max"}) or (
                     not isinstance(amt, bool) and isinstance(amt, int) and 1 <= amt <= 100000
                 )
                 if not valid_amt:
@@ -377,7 +381,7 @@ def run_ui_snap(
         raise ContextDevError("Screenshot response did not contain a valid base64 data URL.")
     header, encoded = data_url.split(",", 1)
     header_low = header.lower().strip()
-    if not header_low.startswith("data:image/") or not header_low.endswith(";base64"):
+    if not re.match(r"\Adata:image/(?:png|jpeg|jpg|webp);base64\Z", header_low):
         raise ContextDevError(f"Screenshot response had unexpected data URL header: {header!r}")
     if not encoded.strip():
         raise ContextDevError("Screenshot response returned empty image payload.")

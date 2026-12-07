@@ -122,7 +122,10 @@ def validate_output_paths(
     for in_label, in_raw in input_pairs:
         if in_raw is None or str(in_raw) == "":
             continue
-        resolved_inputs.append((in_label, Path(str(in_raw)).resolve()))
+        p_in = Path(str(in_raw))
+        if in_label == "--key-file":
+            p_in = p_in.expanduser()
+        resolved_inputs.append((in_label, p_in.resolve()))
 
     resolved_items: list[tuple[str, Path]] = []
     for label, raw in pairs:
