@@ -1,0 +1,160 @@
+{
+  "verified_at": "2026-12-07",
+  "suite": "06-merchant-brand",
+  "runs": [
+    {
+      "tool": "tx-clean",
+      "command": "ctx-tools tx-clean --descriptor 'SPOTIFY USA' --country us",
+      "receipt": {
+        "tool": "tx-clean",
+        "total_calls": 1,
+        "total_credits_used": 10,
+        "total_elapsed_ms": 1171,
+        "calls": [
+          {
+            "method": "POST",
+            "endpoint": "/brand/retrieve",
+            "status": 200,
+            "credits_used": 10,
+            "elapsed_ms": 1171,
+            "request_id": "b1dd4f67-924c-4579-9630-f489736f44c2",
+            "note": "brand by_transaction"
+          }
+        ]
+      },
+      "resolved_domain": "spotify.com",
+      "resolved_title": "Spotify"
+    },
+    {
+      "tool": "logo-embed",
+      "mode": "logo-link",
+      "command": "ctx-tools logo-embed --domain context.dev --public-client-id brandLL_demo",
+      "receipt": {
+        "tool": "logo-embed",
+        "total_calls": 0,
+        "total_credits_used": 0,
+        "total_elapsed_ms": 0,
+        "calls": []
+      },
+      "keyless_embed_credits": 0
+    },
+    {
+      "tool": "logo-embed",
+      "mode": "brand-search",
+      "command": "ctx-tools logo-embed --search str",
+      "receipt": {
+        "tool": "logo-embed",
+        "total_calls": 1,
+        "total_credits_used": 1,
+        "total_elapsed_ms": 530,
+        "calls": [
+          {
+            "method": "GET",
+            "endpoint": "/brand/search",
+            "status": 200,
+            "credits_used": 1,
+            "elapsed_ms": 530,
+            "request_id": "b752f31e-f849-456f-9266-c956446945e9",
+            "note": "brand/search"
+          }
+        ]
+      },
+      "search_candidates_found": 10
+    },
+    {
+      "tool": "logo-embed",
+      "mode": "ticker-resolve",
+      "command": "ctx-tools logo-embed --ticker AAPL --exchange NASDAQ --resolve-ticker",
+      "receipt": {
+        "tool": "logo-embed",
+        "total_calls": 1,
+        "total_credits_used": 10,
+        "total_elapsed_ms": 227,
+        "calls": [
+          {
+            "method": "POST",
+            "endpoint": "/brand/retrieve",
+            "status": 200,
+            "credits_used": 10,
+            "elapsed_ms": 227,
+            "request_id": "693f0eae-dffb-4511-8d39-58a66d8c8a1b",
+            "note": "brand by_ticker AAPL"
+          }
+        ]
+      },
+      "ticker_resolved_domain": "apple.com"
+    },
+    {
+      "tool": "product-track",
+      "command": "ctx-tools product-track --url https://books.toscrape.com/catalogue/a-light-in-the-attic_1000/index.html",
+      "receipt": {
+        "tool": "product-track",
+        "total_calls": 1,
+        "total_credits_used": 2,
+        "total_elapsed_ms": 314,
+        "calls": [
+          {
+            "method": "POST",
+            "endpoint": "/web/scrape",
+            "status": 200,
+            "credits_used": 2,
+            "elapsed_ms": 314,
+            "request_id": "97f38cf6-69cf-4c83-a16c-41ba704a1b46",
+            "note": "scrape product"
+          }
+        ]
+      },
+      "is_product_page": true,
+      "product_name": "A Light in the Attic"
+    },
+    {
+      "tool": "people-find",
+      "command": "ctx-tools people-find --query 'VPs of sales at solar companies in California' --country US --min-years 5",
+      "receipt": {
+        "tool": "people-find",
+        "total_calls": 1,
+        "total_credits_used": 10,
+        "total_elapsed_ms": 540,
+        "calls": [
+          {
+            "method": "POST",
+            "endpoint": "/people/search",
+            "status": 200,
+            "credits_used": 10,
+            "elapsed_ms": 540,
+            "request_id": "ca5f709c-08e9-405b-8ddb-2b13cf18df9f",
+            "note": "people/search (fast)"
+          }
+        ]
+      },
+      "people_found": 10,
+      "note": "Aggregate count only; no personal profile fields stored in committed receipts."
+    },
+    {
+      "tool": "styleguide-kit",
+      "command": "ctx-tools styleguide-kit --domain stripe.com --color-scheme light --out-css ./out/tokens.css",
+      "receipt": {
+        "tool": "styleguide-kit",
+        "total_calls": 1,
+        "total_credits_used": 10,
+        "total_elapsed_ms": 144,
+        "calls": [
+          {
+            "method": "GET",
+            "endpoint": "/web/styleguide",
+            "status": 200,
+            "credits_used": 10,
+            "elapsed_ms": 144,
+            "request_id": "8feb4a7f-8680-4e95-8acc-ec0318371faa",
+            "note": "styleguide stripe.com (light)"
+          }
+        ]
+      },
+      "domain": "stripe.com",
+      "final_dom_state": "loaded",
+      "font_links_count": 0,
+      "tokens_css_lines": 25
+    }
+  ],
+  "total_credits_used": 43
+}

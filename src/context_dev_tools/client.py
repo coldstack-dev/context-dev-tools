@@ -18,10 +18,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from . import __version__
+
 DEFAULT_API_BASE = "https://api.context.dev/v1"
 DEFAULT_READER_BASE = "https://r.context.dev"
 DEFAULT_SEARCH_BASE = "https://s.context.dev"
-USER_AGENT = "context-dev-tools/0.1.0 (+https://github.com/ColdStack-dev/context-dev-tools)"
+USER_AGENT = f"context-dev-tools/{__version__} (+https://github.com/ColdStack-dev/context-dev-tools)"
 
 _ALLOWED_SCHEMES = {"http", "https"}
 _SLUG_RE = re.compile(r"[^a-zA-Z0-9._-]+")
@@ -109,6 +111,62 @@ def validate_public_url(url: str) -> str:
     if parsed.username is not None or parsed.password is not None:
         raise ContextDevError("URLs with embedded credentials are not allowed.")
     return cleaned
+
+
+def validate_output_paths(*pairs: tuple[str, str | Path | None]) -> None:
+    """Validate that output file paths do not collide, nest inside each other, or traverse non-directories."""
+    resolved_items: list[tuple[str, Path]] = []
+    for label, raw in pairs:
+        if raw is None or raw == "":
+            continue
+        raw_str = str(raw)
+        if raw_str.endswith("/") or (os.sep != "/" and raw_str.endswith(os.sep)):
+            raise ContextDevError(f"{label} must be a file path, not a directory path: {raw}")
+        raw_path = Path(raw_str)
+        # Walk uncollapsed path components first (following directory symlinks before `..` to match POSIX)
+        # so `existing_file/../out.json` and symlinked `../dir/existing_file/../out.json` fail upfront
+        # before Path.resolve() lexically collapses `existing_file/..`.
+        cur = Path(raw_path.anchor) if raw_path.is_absolute() else Path.cwd()
+        rel_parts = raw_path.parts[1:] if raw_path.is_absolute() else raw_path.parts
+        for part in rel_parts[:-1]:
+            if part in {"", "."}:
+                continue
+            if part == "..":
+                if cur.exists():
+                    if not cur.is_dir():
+                        raise ContextDevError(f"{label} traverses a non-directory path component: {cur}")
+                    cur = cur.resolve()
+                cur = cur.parent
+                continue
+            cur = cur / part
+            try:
+                st = os.stat(cur)
+            except FileNotFoundError:
+                continue
+            except NotADirectoryError as exc:
+                raise ContextDevError(f"{label} traverses a non-directory path component: {cur}") from exc
+            if not stat.S_ISDIR(st.st_mode):
+                raise ContextDevError(f"{label} traverses a non-directory path component: {cur}")
+        try:
+            parent_st = os.stat(raw_path.parent)
+            if not stat.S_ISDIR(parent_st.st_mode):
+                raise ContextDevError(f"{label} has a non-directory parent path: {raw_path.parent}")
+        except FileNotFoundError:
+            pass
+        except NotADirectoryError as exc:
+            raise ContextDevError(f"{label} has a non-directory parent path: {raw_path.parent}") from exc
+        p = raw_path.resolve()
+        if p.exists() and p.is_dir():
+            raise ContextDevError(f"{label} points to an existing directory, not a file: {raw}")
+        for ancestor in p.parents:
+            if ancestor.exists() and not ancestor.is_dir():
+                raise ContextDevError(f"{label} has a non-directory parent path: {ancestor}")
+        for prev_label, prev_path in resolved_items:
+            if p == prev_path:
+                raise ContextDevError(f"{prev_label} and {label} must resolve to different file paths.")
+            if p in prev_path.parents or prev_path in p.parents:
+                raise ContextDevError(f"{prev_label} and {label} cannot nest one output file inside another.")
+        resolved_items.append((label, p))
 
 
 def atomic_write_text(dest: str | Path, text: str) -> None:

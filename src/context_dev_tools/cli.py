@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__
-from .client import ContextDevClient, ContextDevError, resolve_api_key
+from .client import ContextDevClient, ContextDevError, resolve_api_key, validate_output_paths
 from .suite_01_dev import (
     run_batch_scrape,
     run_changelog_watch,
@@ -38,6 +38,21 @@ from .suite_04_founders import (
     run_competitor_matrix,
     run_email_onboard,
     run_g2_pain,
+)
+from .suite_05_local import (
+    ALLOWED_GMAPS_SORTS,
+    run_hospitality_radar,
+    run_local_leads,
+    run_maps_reviews,
+    run_rental_cars,
+    run_yelp_rank,
+)
+from .suite_06_brand import (
+    run_logo_embed,
+    run_people_find,
+    run_product_track,
+    run_styleguide_kit,
+    run_tx_clean,
 )
 
 
@@ -257,6 +272,88 @@ def _build_parser() -> argparse.ArgumentParser:
     p_ad.add_argument("--zdr", action="store_true", help="Request Zero Data Retention.")
     p_ad.add_argument("--out-json", default=None, help="Optional JSON output path.")
 
+    # Suite 5: Local Business & Hospitality Intelligence
+    p_mr = sub.add_parser("maps-reviews", help="[Suite 5] Pull up to 1,000 Google Maps reviews (1 cr).")
+    p_mr.add_argument("--url", required=True, help="Google Maps place, CID, search, or local reviews URL.")
+    p_mr.add_argument("--sort", choices=sorted(ALLOWED_GMAPS_SORTS), default="newest", help="Sort order (default: newest).")
+    p_mr.add_argument("--limit", type=int, default=50, help="Number of reviews to fetch (1-1000, default: 50).")
+    p_mr.add_argument("--max-rating", type=int, default=2, help="Count reviews at or below this rating (1-5, default: 2).")
+    p_mr.add_argument("--out-md", default=None, help="Optional Markdown summary output path.")
+    p_mr.add_argument("--out-json", default=None, help="Optional JSON output path.")
+
+    p_ll = sub.add_parser("local-leads", help="[Suite 5] Pull Google Maps businesses (1 cr) + optional contact enrichment.")
+    p_ll.add_argument("--query", required=True, help="Local search query, e.g. 'coffee in San Francisco'.")
+    p_ll.add_argument("--enrich-contacts", type=int, default=0, help="Enrich emails on first N websites (0-10, 1 cr each).")
+    p_ll.add_argument("--include-phones", action="store_true", help="Also run phone-numbers parser on enriched websites (+1 cr each).")
+    p_ll.add_argument("--out-csv", default=None, help="Optional CSV output path.")
+    p_ll.add_argument("--out-json", default=None, help="Optional JSON output path.")
+
+    p_hr = sub.add_parser("hospitality-radar", help="[Suite 5] Pull Yelp & Tripadvisor reviews & owner response rates (1-2 cr).")
+    p_hr.add_argument("--yelp-url", default=None, help="Yelp business URL (yelp.com/biz/<slug>).")
+    p_hr.add_argument("--tripadvisor-url", default=None, help="Tripadvisor property/restaurant review URL.")
+    p_hr.add_argument("--out-md", default=None, help="Optional Markdown report path.")
+    p_hr.add_argument("--out-json", default=None, help="Optional JSON output path.")
+
+    p_yr = sub.add_parser("yelp-rank", help="[Suite 5] Pull top 20 organic Yelp local rankings for a category & city (1 cr).")
+    p_yr.add_argument("--desc", required=True, help="Business category or search term, e.g. coffee or plumbers.")
+    p_yr.add_argument("--location", required=True, help="City/state or ZIP, e.g. 'San Francisco, CA'.")
+    p_yr.add_argument("--out-csv", default=None, help="Optional CSV output path.")
+    p_yr.add_argument("--out-md", default=None, help="Optional Markdown report path.")
+
+    p_rc = sub.add_parser("rental-cars", help="[Suite 5] Search Avis/Budget branch codes (1 cr) & live availability (1 cr).")
+    p_rc.add_argument("--brand", choices=["avis", "budget"], default="avis", help="Rental brand (default: avis).")
+    p_rc.add_argument("--keyword", default=None, help="City/airport search keyword for branch code lookup (1 cr).")
+    p_rc.add_argument("--pickup-code", default=None, help="Pickup branch/airport code, e.g. LAX (1 cr with dates).")
+    p_rc.add_argument("--return-code", default=None, help="Return branch code (defaults to --pickup-code).")
+    p_rc.add_argument("--pickup-date", default=None, help="Pickup date (YYYY-MM-DD).")
+    p_rc.add_argument("--return-date", default=None, help="Return date (YYYY-MM-DD, after --pickup-date).")
+    p_rc.add_argument("--country", default="US", help="Two-letter residency/country code (default: US).")
+    p_rc.add_argument("--age", type=int, default=30, help="Driver age (18-99, default: 30).")
+    p_rc.add_argument("--out-json", default=None, help="Optional JSON output path.")
+
+    # Suite 6: Merchant, Commerce & Brand-Tech Workflows
+    p_tx = sub.add_parser("tx-clean", help="[Suite 6] Resolve ugly bank/card descriptors into clean merchants (10 cr).")
+    p_tx.add_argument("--descriptor", required=True, help="Raw statement descriptor, e.g. 'STRIPE *EXAMPLE STORE'.")
+    p_tx.add_argument("--mcc", type=int, default=None, help="Optional 1-4 digit Merchant Category Code, e.g. 5734.")
+    p_tx.add_argument("--country", default=None, help="Optional 2-letter ISO country code, e.g. us.")
+    p_tx.add_argument("--city", default=None, help="Optional merchant city.")
+    p_tx.add_argument("--high-confidence-only", action="store_true", help="Only return high-confidence matches.")
+    p_tx.add_argument("--zdr", action="store_true", help="Request Zero Data Retention.")
+    p_tx.add_argument("--out-json", default=None, help="Optional JSON output path.")
+
+    p_le = sub.add_parser("logo-embed", help="[Suite 6] Generate Logo Link embeds (0 cr) + optional Brand search (1 cr) / ticker lookup (10 cr).")
+    p_le.add_argument("--domain", default=None, help="Company domain, e.g. context.dev.")
+    p_le.add_argument("--ticker", default=None, help="Stock ticker, e.g. AAPL.")
+    p_le.add_argument("--exchange", default="NASDAQ", help="Stock exchange for --ticker (default: NASDAQ).")
+    p_le.add_argument("--public-client-id", default="YOUR_LOGOLINK_CLIENT_ID", help="Public Logo Link client ID.")
+    p_le.add_argument("--theme", choices=["light", "dark"], default="light", help="Surface theme (default: light).")
+    p_le.add_argument("--type", dest="logo_type", choices=["icon", "wordmark"], default="icon", help="Logo asset type.")
+    p_le.add_argument("--search", default=None, help="Run /v1/brand/search autocomplete query instead (1 cr Free/Dev, 0 cr Pro+).")
+    p_le.add_argument("--resolve-ticker", action="store_true", help="Also resolve full Brand metadata via by_ticker (10 cr).")
+
+    p_pt = sub.add_parser("product-track", help="[Suite 6] Extract normalized product price, SKU, variants & stock (2 cr).")
+    p_pt.add_argument("--url", required=True, help="Public e-commerce product page URL.")
+    p_pt.add_argument("--no-dedupe-images", action="store_true", help="Disable product image deduplication.")
+    p_pt.add_argument("--fresh", action="store_true", help="Bypass cache with maxAgeMs=0.")
+    p_pt.add_argument("--zdr", action="store_true", help="Request Zero Data Retention.")
+    p_pt.add_argument("--out-json", default=None, help="Optional JSON output path.")
+
+    p_pf = sub.add_parser("people-find", help="[Suite 6] Search professionals by role/skills/location (10 cr fast; 0 cr empty).")
+    p_pf.add_argument("--query", required=True, help="Natural-language people search query.")
+    p_pf.add_argument("--mode", choices=["fast", "ultra"], default="fast", help="Search mode (default: fast).")
+    p_pf.add_argument("--country", dest="countries", action="append", default=None, help="Two-letter country filter (repeatable).")
+    p_pf.add_argument("--min-years", type=int, default=None, help="Minimum years of professional experience (0-70).")
+    p_pf.add_argument("--zdr", action="store_true", help="Request Zero Data Retention.")
+    p_pf.add_argument("--out-csv", default=None, help="Optional CSV output path.")
+    p_pf.add_argument("--out-json", default=None, help="Optional JSON output path.")
+
+    p_sg = sub.add_parser("styleguide-kit", help="[Suite 6] Extract website design tokens via /v1/web/styleguide (10 cr) -> tokens.css.")
+    p_sg.add_argument("--domain", required=True, help="Website domain or URL, e.g. context.dev.")
+    p_sg.add_argument("--color-scheme", choices=["light", "dark"], default="light", help="Color scheme (default: light).")
+    p_sg.add_argument("--zdr", action="store_true", help="Request Zero Data Retention.")
+    p_sg.add_argument("--out-css", default=None, help="Write tokens.css to file (otherwise prints CSS to stdout).")
+    p_sg.add_argument("--out-json", default=None, help="Optional full styleguide JSON output path.")
+
     return parser
 
 
@@ -269,7 +366,22 @@ def _needs_key(args: argparse.Namespace) -> bool:
         return False
     if args.command in {"pricing-watch", "sitemap-watch", "search-watch", "careers-watch", "tos-watch"} and args.dry_run:
         return False
+    if args.command == "logo-embed" and not args.search and not args.resolve_ticker:
+        return False
     return True
+
+
+def _validate_cli_output_paths(args: argparse.Namespace) -> None:
+    output_attrs = (
+        ("receipt", "--receipt"),
+        ("out", "--out"),
+        ("out_md", "--out-md"),
+        ("out_json", "--out-json"),
+        ("out_csv", "--out-csv"),
+        ("out_css", "--out-css"),
+        ("state_file", "--state-file"),
+    )
+    validate_output_paths(*((flag, getattr(args, attr, None)) for attr, flag in output_attrs))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -277,6 +389,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
+        _validate_cli_output_paths(args)
         credential = resolve_api_key(args.key_file, required=_needs_key(args))
         client = ContextDevClient(
             api_key=credential,
@@ -534,6 +647,113 @@ def main(argv: list[str] | None = None) -> int:
                 zdr=args.zdr,
                 out_json=args.out_json,
             )
+        elif args.command == "maps-reviews":
+            result = run_maps_reviews(
+                client,
+                url=args.url,
+                sort=args.sort,
+                limit=args.limit,
+                max_rating=args.max_rating,
+                out_md=args.out_md,
+                out_json=args.out_json,
+            )
+        elif args.command == "local-leads":
+            result = run_local_leads(
+                client,
+                query=args.query,
+                enrich_contacts=args.enrich_contacts,
+                include_phones=args.include_phones,
+                out_csv=args.out_csv,
+                out_json=args.out_json,
+            )
+        elif args.command == "hospitality-radar":
+            result = run_hospitality_radar(
+                client,
+                yelp_url=args.yelp_url,
+                tripadvisor_url=args.tripadvisor_url,
+                out_md=args.out_md,
+                out_json=args.out_json,
+            )
+        elif args.command == "yelp-rank":
+            result = run_yelp_rank(
+                client,
+                desc=args.desc,
+                location=args.location,
+                out_csv=args.out_csv,
+                out_md=args.out_md,
+            )
+        elif args.command == "rental-cars":
+            result = run_rental_cars(
+                client,
+                brand=args.brand,
+                keyword=args.keyword,
+                pickup_code=args.pickup_code,
+                return_code=args.return_code,
+                pickup_date=args.pickup_date,
+                return_date=args.return_date,
+                country=args.country,
+                age=args.age,
+                out_json=args.out_json,
+            )
+        elif args.command == "tx-clean":
+            result = run_tx_clean(
+                client,
+                descriptor=args.descriptor,
+                mcc=args.mcc,
+                country=args.country,
+                city=args.city,
+                high_confidence_only=args.high_confidence_only,
+                zdr=args.zdr,
+                out_json=args.out_json,
+            )
+        elif args.command == "logo-embed":
+            use_client = client if (args.search or args.resolve_ticker) else None
+            result = run_logo_embed(
+                use_client,
+                domain=args.domain,
+                ticker=args.ticker,
+                ticker_exchange=args.exchange,
+                public_client_id=args.public_client_id,
+                theme=args.theme,
+                logo_type=args.logo_type,
+                search_query=args.search,
+                resolve_ticker=args.resolve_ticker,
+            )
+        elif args.command == "product-track":
+            result = run_product_track(
+                client,
+                url=args.url,
+                dedupe_images=not args.no_dedupe_images,
+                fresh=args.fresh,
+                zdr=args.zdr,
+                out_json=args.out_json,
+            )
+        elif args.command == "people-find":
+            result = run_people_find(
+                client,
+                query=args.query,
+                mode=args.mode,
+                countries=args.countries,
+                min_years=args.min_years,
+                zdr=args.zdr,
+                out_csv=args.out_csv,
+                out_json=args.out_json,
+            )
+        elif args.command == "styleguide-kit":
+            result = run_styleguide_kit(
+                client,
+                domain=args.domain,
+                color_scheme=args.color_scheme,
+                zdr=args.zdr,
+                out_css=args.out_css,
+                out_json=args.out_json,
+            )
+            if args.out_css is None:
+                print(result["tokens_css"], end="")
+                if args.receipt:
+                    client.ledger.save(args.receipt)
+                return 0
+            result = {k: v for k, v in result.items() if k != "tokens_css"}
         else:
             parser.error(f"Unknown command: {args.command}")
 
@@ -542,7 +762,7 @@ def main(argv: list[str] | None = None) -> int:
 
         print(json.dumps(result, indent=2, ensure_ascii=False))
         return exit_code
-    except ContextDevError as exc:
+    except (ContextDevError, OSError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
 

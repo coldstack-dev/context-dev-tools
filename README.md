@@ -35,9 +35,9 @@ ctx-tools balance   # Check your remaining balance (0 credits)
 
 ---
 
-## Live-Verified Credit Scorecard (Suites 1-4: 20 Working Tools Today)
+## Live-Verified Credit Scorecard (Suites 1-6: 30 Working Tools Today)
 
-Every single tool below was live-tested against `api.context.dev` on `2026-12-07`. Running **all 20 live tool demos end-to-end** cost **`52` credits total** (`50` synchronous request credits + `2` settled async batch credits; scheduled/baseline monitor runs bill separately at `1`-`2` credits per run asynchronously) - roughly **5% of the `1,000` free monthly signup credits**.
+Every single tool below was live-verified on `2026-12-07` against Context.dev (`api.context.dev` for keyed endpoints, `r.context.dev` / `s.context.dev` for keyless `quick-read`, and local `0`-credit URL generation for `logo-embed` plus live `/v1/brand/search` and `by_ticker` calls). Running **all 30 tool demos end-to-end** cost **`102` credits total** (`100` synchronous request credits + `2` settled async batch credits; scheduled/baseline monitor runs bill separately at `1`-`2` credits per run asynchronously) - roughly **10.2% of the `1,000` free monthly signup credits**.
 
 ### Suite 1: Dev & Engineering Power Tools ([Guide](suites/01-dev-engineering/README.md) · [Receipts](receipts/suite-01-receipts.json))
 
@@ -79,6 +79,26 @@ Every single tool below was live-tested against `api.context.dev` on `2026-12-07
 | 19 | `ctx-tools email-onboard` | Resolve a work email into company logo, color palette, headcount & EIC industry | **`10` cr** | Resolved Context (`4` colors, `2` logos) in `160 ms` |
 | 20 | `ctx-tools answers-dossier` | Citation-locked research JSON via `/v1/web/answers` (`fast` or `ultra`) | **`10` cr** | Sourced JSON (`partial: false`) in `9.66 s` |
 
+### Suite 5: Local Business & Hospitality Intelligence ([Guide](suites/05-local-business/README.md) · [Receipts](receipts/suite-05-receipts.json))
+
+| # | Command | What It Does | Live Measured Cost | Verified Output |
+|---:|---|---|---:|---|
+| 21 | `ctx-tools maps-reviews` | Pull up to 1,000 Google Maps reviews sorted newest/oldest/relevant/highest/lowest | **`1` cr** | `20` reviews (`3` low-star) in `829 ms` |
+| 22 | `ctx-tools local-leads` | Pull Google Maps businesses (`1` cr) + optional website `emails`/`phone-numbers` enrichment | **`2` cr** | `177` businesses + `1` enriched site in `361 ms` |
+| 23 | `ctx-tools hospitality-radar` | Pull Yelp & Tripadvisor reviews, owner response counts & low-star pain | **`2` cr** | `20` Yelp + `21` Tripadvisor (`21` owner replies) in `2.50 s` |
+| 24 | `ctx-tools yelp-rank` | Pull top 20 organic Yelp local rankings for any category & city into CSV/Markdown | **`1` cr** | `20` ranked businesses in `1.19 s` |
+| 25 | `ctx-tools rental-cars` | Look up Avis/Budget branch codes (`1` cr) & optional vehicle availability (`+1` cr) | **`1` cr** | `9` Avis Frankfurt branches in `1.04 s` |
+
+### Suite 6: Merchant, Commerce & Brand-Tech Workflows ([Guide](suites/06-merchant-brand/README.md) · [Receipts](receipts/suite-06-receipts.json))
+
+| # | Command | What It Does | Live Measured Cost | Verified Output |
+|---:|---|---|---:|---|
+| 26 | `ctx-tools tx-clean` | Resolve ugly bank/card descriptors into clean merchants via Brand `by_transaction` | **`10` cr** | Resolved `SPOTIFY USA` -> Spotify (`spotify.com`) in `1.17 s` |
+| 27 | `ctx-tools logo-embed` | Generate `0`-cr Logo Link embeds + optional `/v1/brand/search` (`1` cr) & `by_ticker` (`10` cr) | **`0` cr** *(embed)* · **`11` cr** *(search+ticker)* | `0` cr embed + `10` search hits + `AAPL` -> `apple.com` |
+| 28 | `ctx-tools product-track` | Extract normalized product title, SKU, price, currency & availability | **`2` cr** | `is_product_page: true` (`A Light in the Attic`) in `314 ms` |
+| 29 | `ctx-tools people-find` | Search professionals by role, country & experience (`0` cr on empty page) | **`10` cr** | `10` matched profiles (aggregate count only in receipt) in `540 ms` |
+| 30 | `ctx-tools styleguide-kit` | Extract website colors, typography & spacing via `/v1/web/styleguide` -> `tokens.css` | **`10` cr** | `25`-line `tokens.css` extracted from `stripe.com` in `144 ms` |
+
 > **Global Flags (Pass Before Subcommand):** Place `--delay`, `--key-file`, or `--receipt` **before** the subcommand, e.g.:
 > ```bash
 > ctx-tools --delay 0.5 --receipt ./my-receipt.json g2-pain --slug notion
@@ -95,9 +115,9 @@ Every single tool below was live-tested against `api.context.dev` on `2026-12-07
 | **Suite 2** | Social Media & VoC Mining (`reddit-mine`, `tiktok-spy`, `instagram-radar`, `youtube-vault`, `weekly-radar`) | **LIVE TODAY** |
 | **Suite 3** | Automated Zero-Server Radars (`pricing-watch`, `sitemap-watch`, `search-watch`, `careers-watch`, `tos-watch`) | **LIVE TODAY** |
 | **Suite 4** | Indie Founder & GTM Launch Kit (`g2-pain`, `app-gaps`, `competitor-matrix`, `email-onboard`, `answers-dossier`) | **LIVE TODAY** |
-| **Suite 5** | Local Business & Hospitality (Google Maps 1,000-review auditor, local contact extractor, Yelp/Tripadvisor radar, franchise scorecard, Avis/Budget price tracker) | Shipping next |
-| **Suite 6** | Merchant & Brand-Tech Workflows (bank descriptor cleaner, Logo Link embeds, product variant tracker, People enrich, BYO-Credits OAuth starter) | Shipping next |
-| **Suite 7** | Designers & Frontend (`styleguide` `tokens.css` extractor, light-vs-dark comparator, client brand kit, interactive browser-action screenshots, visual asset audit) | Planned |
+| **Suite 5** | Local Business & Hospitality (`maps-reviews`, `local-leads`, `hospitality-radar`, `yelp-rank`, `rental-cars`) | **LIVE TODAY** |
+| **Suite 6** | Merchant, Commerce & Brand-Tech (`tx-clean`, `logo-embed`, `product-track`, `people-find`, `styleguide-kit`) | **LIVE TODAY** |
+| **Suite 7** | Designers & Visual QA (light-vs-dark styleguide diff, client brand kit, interactive browser-action screenshots, visual asset audit) | Planned |
 | **Suite 8** | Researchers, Analysts & Privacy (Scholar + numbered PDF citations, entity news briefings, public-web book distiller, scanned archive OCR, ZDR + Access Policies) | Planned |
 | **Suite 9** | Coding Agents & MCP (keyless MCP setup, Highlights token-saver, authenticated Browser Profiles, local Markdown sync, fallback ladder) | Planned |
 | **Suite 10** | Solo Creators & Newsletter Writers (weekly newsletter research engine, podcast guest prep, audience question bank, sponsor cards, tutorial fact-checker) | Planned |
