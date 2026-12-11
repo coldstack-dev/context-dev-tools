@@ -115,7 +115,8 @@ class TestCompanySearch(unittest.TestCase):
         _MockAPI.bodies = []
         _MockAPI.paths = []
         _MockAPI.error_status = None
-        self.client = ContextDevClient(api_key="test-key", api_base=self.base, delay_seconds=0)
+        fixture_token = "fixture_bearer"
+        self.client = ContextDevClient(api_key=fixture_token, api_base=self.base, delay_seconds=0)
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self.tmp.name)
 
