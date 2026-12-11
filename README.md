@@ -147,6 +147,35 @@ Every single tool below was live-verified on `2026-12-07` against Context.dev (`
 
 ---
 
+## Company Search & Lookalikes
+
+Describe the companies you want in plain English and get back a clean list with domain, HQ, headcount, and funding. Uses `POST /v1/company/search`: `2` credits per page in `fast` mode, `10` in `ultra`, and `0` for a page with no matches.
+
+```bash
+# Find customers: US developer tools companies with 10 to 200 people
+ctx-tools company-search --query "B2B developer tools startups in San Francisco" \
+  --country US --employees-min 10 --employees-max 200 --out-csv ./leads.csv
+
+# Recently funded: Series B or later, raised since 2025, 3 pages max
+ctx-tools company-search --query "Solar startups in California" \
+  --funding-stage series_b --funding-stage series_c --raised-since 2025-01-01 \
+  --pages 3 --out-md ./solar.md
+
+# Lookalikes: companies like a seed domain (the seed itself is left out)
+ctx-tools company-lookalikes --domain linear.app --description "Issue tracking for software teams" --out-json ./like-linear.json
+
+# No description handy? --auto-profile reads the seed homepage first (+1 credit)
+ctx-tools company-lookalikes --domain stripe.com --auto-profile --country US
+```
+
+- **Pages:** `--pages` fetches more results with the API cursor. It is capped at `5` to protect your credits, and stops early when there are no more results.
+- **Duplicates:** results are merged by domain, so the same company never shows up twice.
+- **Funding filters:** `--funding-stage`, `--raised-since`, and `--min-funding-usd` are checked on your machine after each page comes back. You still pay for the page, and the output says how many companies they dropped.
+- **Ultra mode:** `--mode ultra` checks every result against your whole query. It can take up to 20 seconds and costs `10` credits per page.
+- **Outputs:** `--out-md` (table), `--out-json` (full result), `--out-csv` (spreadsheet ready). The JSON result always prints to stdout.
+
+---
+
 ## Official 100 Context.dev Use Cases Coverage (`86 / 100` Live Today)
 
 See **[`100-USE-CASES-COVERAGE.md`](100-USE-CASES-COVERAGE.md)** for the full 1-to-1 checklist mapping Context.dev's published **100 Context.dev Use Cases (`#1`-`#100`)** directly to runnable `ctx-tools` commands (`86` live today in `v1.0.0`, `14` queued for future extensions).

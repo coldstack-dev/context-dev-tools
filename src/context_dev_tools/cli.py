@@ -10,6 +10,7 @@ from typing import Any
 
 from . import __version__
 from .client import ContextDevClient, ContextDevError, resolve_api_key, validate_output_paths
+from .company_search import MAX_PAGES, run_company_lookalikes, run_company_search
 from .suite_01_dev import (
     run_batch_scrape,
     run_changelog_watch,
@@ -549,6 +550,36 @@ def _build_parser() -> argparse.ArgumentParser:
     p_tc.add_argument("--max-chars", type=int, default=1200, help="Max Highlight chars per claim (100-20000).")
     p_tc.add_argument("--out-md", default=None, help="Optional Markdown checklist path.")
     p_tc.add_argument("--out-json", default=None, help="Optional JSON output path.")
+
+    p_cs = sub.add_parser("company-search", help="Find companies from a plain-English description (2 cr fast, 10 cr ultra per page; 0 cr empty).")
+    p_cs.add_argument("--query", required=True, help="Who you want to find, e.g. 'B2B developer tools startups in San Francisco'.")
+    p_cs.add_argument("--mode", choices=["fast", "ultra"], default="fast", help="fast (about 2s) or ultra (slower, more careful). Default: fast.")
+    p_cs.add_argument("--country", dest="countries", action="append", default=None, help="Two-letter HQ country code such as US (repeatable).")
+    p_cs.add_argument("--employees-min", type=int, default=None, help="Smallest headcount to include.")
+    p_cs.add_argument("--employees-max", type=int, default=None, help="Largest headcount to include.")
+    p_cs.add_argument("--funding-stage", dest="funding_stages", action="append", default=None, help="Keep only this funding stage, e.g. series_b (repeatable, checked locally).")
+    p_cs.add_argument("--raised-since", default=None, help="Keep only companies with a round on or after this date (YYYY-MM-DD, checked locally).")
+    p_cs.add_argument("--min-funding-usd", type=int, default=None, help="Keep only companies with at least this much total funding (checked locally).")
+    p_cs.add_argument("--pages", type=int, default=1, help=f"Result pages to fetch (1-{MAX_PAGES}, default: 1). Each page costs credits.")
+    p_cs.add_argument("--zdr", action="store_true", help="Request Zero Data Retention.")
+    p_cs.add_argument("--out-md", default=None, help="Optional Markdown table output path.")
+    p_cs.add_argument("--out-json", default=None, help="Optional JSON output path.")
+    p_cs.add_argument("--out-csv", default=None, help="Optional CSV output path.")
+
+    p_cl = sub.add_parser("company-lookalikes", help="Find companies similar to a seed domain (2 cr fast per page, +1 cr with --auto-profile).")
+    p_cl.add_argument("--domain", required=True, help="Seed company domain, e.g. linear.app. It is left out of the results.")
+    p_cl.add_argument("--description", default=None, help="Optional short description of what the seed company does.")
+    p_cl.add_argument("--region", default=None, help="Optional region to add to the search, e.g. 'Europe'.")
+    p_cl.add_argument("--auto-profile", action="store_true", help="Read the seed homepage first (1 cr) to describe it when --description is not given.")
+    p_cl.add_argument("--mode", choices=["fast", "ultra"], default="fast", help="fast (about 2s) or ultra (slower, more careful). Default: fast.")
+    p_cl.add_argument("--country", dest="countries", action="append", default=None, help="Two-letter HQ country code such as US (repeatable).")
+    p_cl.add_argument("--employees-min", type=int, default=None, help="Smallest headcount to include.")
+    p_cl.add_argument("--employees-max", type=int, default=None, help="Largest headcount to include.")
+    p_cl.add_argument("--pages", type=int, default=1, help=f"Result pages to fetch (1-{MAX_PAGES}, default: 1). Each page costs credits.")
+    p_cl.add_argument("--zdr", action="store_true", help="Request Zero Data Retention.")
+    p_cl.add_argument("--out-md", default=None, help="Optional Markdown table output path.")
+    p_cl.add_argument("--out-json", default=None, help="Optional JSON output path.")
+    p_cl.add_argument("--out-csv", default=None, help="Optional CSV output path.")
 
     return parser
 
@@ -1233,6 +1264,40 @@ def main(argv: list[str] | None = None) -> int:
                 max_chars=args.max_chars,
                 out_md=args.out_md,
                 out_json=args.out_json,
+            )
+        elif args.command == "company-search":
+            result = run_company_search(
+                client,
+                query=args.query,
+                mode=args.mode,
+                countries=args.countries,
+                employees_min=args.employees_min,
+                employees_max=args.employees_max,
+                funding_stages=args.funding_stages,
+                raised_since=args.raised_since,
+                min_funding_usd=args.min_funding_usd,
+                pages=args.pages,
+                zdr=args.zdr,
+                out_md=args.out_md,
+                out_json=args.out_json,
+                out_csv=args.out_csv,
+            )
+        elif args.command == "company-lookalikes":
+            result = run_company_lookalikes(
+                client,
+                domain=args.domain,
+                description=args.description,
+                region=args.region,
+                auto_profile=args.auto_profile,
+                mode=args.mode,
+                countries=args.countries,
+                employees_min=args.employees_min,
+                employees_max=args.employees_max,
+                pages=args.pages,
+                zdr=args.zdr,
+                out_md=args.out_md,
+                out_json=args.out_json,
+                out_csv=args.out_csv,
             )
         else:
             parser.error(f"Unknown command: {args.command}")

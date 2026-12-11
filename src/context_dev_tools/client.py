@@ -29,6 +29,8 @@ _ALLOWED_SCHEMES = {"http", "https"}
 _SLUG_RE = re.compile(r"[^a-zA-Z0-9._-]+")
 _SIG_TS_RE = re.compile(r"^[0-9]{1,12}$")
 _SIG_HEX_RE = re.compile(r"^[a-fA-F0-9]{64}$")
+_COUNTRY_CODE_RE = re.compile(r"\A[A-Z]{2}\Z")
+COMPANY_SEARCH_QUERY_LIMITS = {"fast": 500, "ultra": 5000}
 
 
 class ContextDevError(RuntimeError):
@@ -607,6 +609,65 @@ class ContextDevClient:
             except json.JSONDecodeError as exc:
                 raise ContextDevError(f"Expected JSON from {endpoint_label}") from exc
         return raw, receipt
+
+    def company_search(
+        self,
+        query: str,
+        *,
+        mode: str = "fast",
+        countries: list[str] | None = None,
+        employees_min: int | None = None,
+        employees_max: int | None = None,
+        cursor: str | None = None,
+        zdr: bool = False,
+        tags: list[str] | None = None,
+    ) -> dict[str, Any]:
+        """Find companies via POST /v1/company/search (2 cr fast, 10 cr ultra, 0 cr for an empty page)."""
+        if mode not in COMPANY_SEARCH_QUERY_LIMITS:
+            raise ContextDevError("mode must be 'fast' or 'ultra'.")
+        clean_q = query.strip()
+        max_len = COMPANY_SEARCH_QUERY_LIMITS[mode]
+        if not clean_q or len(clean_q) > max_len:
+            raise ContextDevError(f"query must be 1 to {max_len} characters in {mode} mode.")
+
+        filters: dict[str, Any] = {}
+        if countries:
+            codes = [str(c).strip().upper() for c in countries]
+            bad = [c for c in codes if not _COUNTRY_CODE_RE.match(c)]
+            if bad:
+                raise ContextDevError(f"Countries must be two-letter ISO codes such as US, got: {bad}")
+            filters["countries"] = codes
+        for label, val in (("employees_min", employees_min), ("employees_max", employees_max)):
+            if val is None:
+                continue
+            if isinstance(val, bool) or not isinstance(val, int) or val < 0:
+                raise ContextDevError(f"{label} must be a whole number of 0 or more.")
+            filters[label] = val
+        if employees_min is not None and employees_max is not None and employees_min > employees_max:
+            raise ContextDevError("employees_min must not be larger than employees_max.")
+
+        body: dict[str, Any] = {"query": clean_q, "mode": mode}
+        if filters:
+            body["filters"] = filters
+        if cursor is not None:
+            if not cursor or len(cursor) > 64:
+                raise ContextDevError("cursor must be 1 to 64 characters.")
+            body["cursor"] = cursor
+        if zdr:
+            body["zdr"] = "enabled"
+        if tags:
+            if len(tags) > 20 or any(not isinstance(t, str) or not 1 <= len(t) <= 50 for t in tags):
+                raise ContextDevError("tags must be up to 20 labels of 1 to 50 characters each.")
+            body["tags"] = list(tags)
+
+        return self.request_json(
+            "POST",
+            "/company/search",
+            json_body=body,
+            expect_zdr=zdr,
+            timeout_override=max(self.timeout, 45.0) if mode == "ultra" else None,
+            note=f"company/search ({mode})",
+        )
 
     def parse_file_bytes(
         self,
