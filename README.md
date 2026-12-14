@@ -208,6 +208,15 @@ Need a quick check without even opening a terminal or creating an API key? Conte
 
 ---
 
+## Live Pricing Calculators & MCP Server Built with Context.dev
+
+We also run [ColdData](https://data.coldstack.dev) (built by ColdStack-dev), which uses Context.dev to refresh public developer API pricing benchmarks and serves free interactive calculators, a read-only remote MCP server (`io.github.coldstack-dev/colddata` on the Official MCP Registry), and optional paid CSV/SQLite downloads:
+
+- **Free Calculators:** [Email APIs](https://data.coldstack.dev/compare/email-apis) · [LLM APIs](https://data.coldstack.dev/compare/llm-apis) · [Scraping & Search APIs](https://data.coldstack.dev/compare/scraping-apis) · [Cloud Databases](https://data.coldstack.dev/compare/database-apis)
+- **Open Preview & MCP Docs:** [Hugging Face preview dataset](https://huggingface.co/datasets/Coldstack/dev-api-pricing-2026) · [ColdStack-dev/colddata-mcp](https://github.com/ColdStack-dev/colddata-mcp)
+
+---
+
 ## Limitations
 
 - **Server-side egress checks:** `validate_public_url` validates `http`/`https` syntax and rejects embedded credentials locally; private-IP/SSRF egress filtering is enforced server-side by Context.dev.
